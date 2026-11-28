@@ -26,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
             return "Rp. <?php echo number_format($expression,0,',','.'); ?>";
         });
 
+        // @qty($value) -> qty dengan format Indonesia: 2 -> "2", 1.25 -> "1,25" (lihat App\Support\Qty)
+        Blade::directive('qty', function ($expression) {
+            return "<?php echo \\App\\Support\\Qty::format($expression); ?>";
+        });
+
         View::composer('layouts.market.header', function ($view) {
             $view->with('categories', \App\Models\Category::get());
         });

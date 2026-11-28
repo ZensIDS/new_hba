@@ -27,6 +27,7 @@ class StockPembelian extends Model
     ];
 
     protected $casts = [
+        'qty' => 'float',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'expired_at' => 'datetime',

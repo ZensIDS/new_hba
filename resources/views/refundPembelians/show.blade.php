@@ -136,9 +136,9 @@
                                         <td>{{ $loop->iteration }}</td>
                                         <td>{{ $item->product->name }}</td>
                                         <td><span class="label label-default">{{ $item->sku ?? '-' }}</span></td>
-                                        <td>{{ $item->qty }}</td>
+                                        <td>@qty($item->qty)</td>
                                         <td>@currency($item->harga)</td>
-                                        <td>@currency($item->qty * $item->harga)</td>
+                                        <td>@currency(\App\Support\Qty::money($item->qty, $item->harga))</td>
                                         <td>{{ $item->alasan }}</td>
                                         @if ($refundPembelian->type === 'gudang_ke_supplier')
                                             <td>

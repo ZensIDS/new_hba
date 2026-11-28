@@ -117,7 +117,7 @@
                                                     @endif
                                                 </td>
                                                 <td>{{ $item->product->satuan ?? '-' }}</td>
-                                                <td>{{ $item->qty }} <span class="label label-info">{{ $item->product?->konversiDisplay($item->qty) }}</span></td>
+                                                <td>@qty($item->qty) <span class="label label-info">{{ $item->product?->konversiDisplay($item->qty) }}</span></td>
                                                 <td>
                                                     @if($isLocked)
                                                         <span class="text-success"><strong>{{ $stock->sku ?? '-' }}</strong></span>
@@ -155,14 +155,15 @@
                                                 </td>
                                                 <td>
                                                     @if($isLocked)
-                                                        <span class="label label-success">{{ $stock->qty ?? 0 }}</span>
+                                                        <span class="label label-success">@qty($stock->qty ?? 0)</span>
                                                         <span class="label label-info">{{ $item->product?->konversiDisplay($stock->qty ?? 0) }}</span>
                                                     @else
                                                         <input type="number"
                                                             name="items[{{ $loop->parent?->index }}_{{ $stockIndex }}][qty_diterima]"
                                                             class="form-control input-sm text-center input-qty"
-                                                            min="0" max="{{ $item->qty }}"
-                                                            value="{{ old('items.' . $loop->parent?->index . '_' . $stockIndex . '.qty_diterima', $stock->qty ?? $item->qty) }}"
+                                                            step="{{ $item->product?->allowsDecimalQty() ? '0.001' : '1' }}"
+                                                            min="0" max="{{ \App\Support\Qty::plain($item->qty) }}"
+                                                            value="{{ old('items.' . $loop->parent?->index . '_' . $stockIndex . '.qty_diterima', \App\Support\Qty::plain($stock->qty ?? $item->qty)) }}"
                                                             {{ $stock ? 'readonly' : '' }}
                                                             required>
                                                     @endif

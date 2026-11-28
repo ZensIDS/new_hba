@@ -21,6 +21,10 @@ class RefundPembelianItem extends Model
         'resolution', // barang | uang
     ];
 
+    protected $casts = [
+        'qty' => 'float',
+    ];
+
     public function refundPembelian()
     {
         return $this->belongsTo(RefundPembelian::class);

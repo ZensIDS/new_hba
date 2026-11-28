@@ -18,6 +18,7 @@ class ProductRequest extends FormRequest
             'konversi_qty' => $this->filled('konversi_qty')
                 ? round((float) $this->input('konversi_qty'), 2)
                 : null,
+            'qty_desimal' => $this->boolean('qty_desimal'),
             'harga_beli' => IndonesianNumber::parse($this->input('harga_beli')),
             'harga_jual' => IndonesianNumber::parse($this->input('harga_jual')),
             'diskon' => IndonesianNumber::parse($this->input('diskon')),
@@ -52,6 +53,7 @@ class ProductRequest extends FormRequest
             'diskon' => 'nullable',
             'berat' => 'nullable',
             'satuan' => 'nullable|string',
+            'qty_desimal' => 'nullable|boolean',
             'satuan_besar' => 'nullable|string|max:255',
             'konversi_qty' => 'nullable|numeric|min:1',
             'min_stock' => 'required|integer|min:0',

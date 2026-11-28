@@ -98,6 +98,9 @@ class Stock extends Model
     // }
 
     protected $casts = [
+        'qty' => 'float',
+        'qty_reserved' => 'float',
+        'qty_available' => 'float',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'expired_at' => 'datetime',

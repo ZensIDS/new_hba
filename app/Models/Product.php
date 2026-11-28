@@ -35,6 +35,7 @@ class Product extends Model
         // 'supplier_id', //unsued, currently just for experiment
         'brand', // Add for Lenovo, Samsung, etc.
         'satuan',
+        'qty_desimal', // true = boleh qty pecahan (kg, liter, dst.)
         'min_stock',
         'lokasi',
         'status_produk',
@@ -51,11 +52,28 @@ class Product extends Model
 
     protected $casts = [
         'is_serialized' => 'boolean',
+        'qty_desimal' => 'boolean',
+        'min_stock' => 'float',
     ];
 
     public function category()
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * Apakah produk ini boleh dijual/dibeli/distok dengan qty pecahan (mis. 1,25 kg)?
+     * Produk non-desimal (pcs, dus, dll.) tetap harus bilangan bulat.
+     */
+    public function allowsDecimalQty(): bool
+    {
+        return (bool) $this->qty_desimal;
+    }
+
+    /** Langkah tombol +/- kasir: 0,25 untuk produk desimal, 1 untuk produk bulat. */
+    public function qtyStep(): float
+    {
+        return \App\Support\Qty::step($this->allowsDecimalQty());
     }
 
     /**
@@ -230,23 +248,27 @@ class Product extends Model
         return self::STATUS_PRODUK[$this->status_produk] ?? ucfirst(str_replace('_', ' ', (string) $this->status_produk));
     }
 
-    public function konversiDisplay(int|float $qty): string
+    public function konversiDisplay(int|float|string $qty): string
     {
         if (! $this->konversi_qty || ! $this->satuan_besar) {
             return '-';
         }
-        $qty   = (int) $qty;
-        $boxes = (int) floor($qty / $this->konversi_qty);
-        $rem   = (int) fmod($qty, $this->konversi_qty);
+        $konversi = (float) $this->konversi_qty;
+        $qty   = \App\Support\Qty::normalize($qty);
+        $boxes = (int) floor(($qty + \App\Support\Qty::EPSILON) / $konversi);
+        $rem   = \App\Support\Qty::normalize($qty - ($boxes * $konversi));
+        if ($rem < \App\Support\Qty::EPSILON) {
+            $rem = 0.0;
+        }
 
-        if ($rem === 0) {
+        if ($rem == 0.0) {
             return "{$boxes} {$this->satuan_besar}";
         }
         if ($boxes > 0) {
-            return "{$boxes} {$this->satuan_besar} {$rem} {$this->satuan}";
+            return "{$boxes} {$this->satuan_besar} " . \App\Support\Qty::format($rem) . " {$this->satuan}";
         }
 
-        return "{$qty} {$this->satuan}";
+        return \App\Support\Qty::format($qty) . " {$this->satuan}";
     }
 
     public function getActivitylogOptions(): LogOptions

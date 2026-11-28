@@ -18,6 +18,7 @@ class OutletPurchaseItem extends Model
     ];
 
     protected $casts = [
+        'qty' => 'float',
         'harga_beli' => 'float',
         'subtotal' => 'float',
         'expired_at' => 'date',

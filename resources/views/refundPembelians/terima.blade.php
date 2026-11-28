@@ -71,15 +71,15 @@
                                             <td>{{ $i + 1 }}</td>
                                             <td>{{ $item->product->name }}</td>
                                             <td><span class="label label-default">{{ $item->sku ?? '-' }}</span></td>
-                                            <td>{{ $item->qty }}</td>
+                                            <td>@qty($item->qty)</td>
                                             <td>@currency($item->harga)</td>
-                                            <td class="item-subtotal" data-subtotal="{{ $item->qty * $item->harga }}">
-                                                @currency($item->qty * $item->harga)
+                                            <td class="item-subtotal" data-subtotal="{{ \App\Support\Qty::money($item->qty, $item->harga) }}">
+                                                @currency(\App\Support\Qty::money($item->qty, $item->harga))
                                             </td>
                                             <td>{{ $item->alasan }}</td>
                                             <td>
                                                 <div class="btn-group resolution-group" data-item="{{ $item->id }}"
-                                                    data-subtotal="{{ $item->qty * $item->harga }}">
+                                                    data-subtotal="{{ \App\Support\Qty::money($item->qty, $item->harga) }}">
                                                     <label class="btn btn-sm btn-default resolution-btn" data-val="barang">
                                                         <input type="radio" name="items[{{ $item->id }}][resolution]"
                                                             value="barang" required>

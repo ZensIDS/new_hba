@@ -65,7 +65,7 @@
                                         </td>
                                         <td>
                                             <input type="number" class="form-control qty" name="product[0][qty]" required
-                                                value="1" min="1">
+                                                value="1" step="any" min="0.001">
                                             <span class="konversi-display"></span>
                                         </td>
                                         <td>
@@ -157,21 +157,38 @@
         let supplierRequest = null;
         let selectedSupplierId = $('[name="supplier_id"]').val() || null;
 
+        // ---- Qty desimal (sembako): produk berstatus desimal boleh 1,25; lainnya wajib bulat ----
+        function fmtQty(n) {
+            n = Math.round((parseFloat(n) || 0) * 1000) / 1000;
+            return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+        }
+        function applyQtyMode($qty, isDecimal) {
+            $qty.attr('step', isDecimal ? '0.001' : '1').attr('min', isDecimal ? '0.001' : '1');
+            if (!isDecimal) {
+                var v = parseFloat($qty.val());
+                if (!isNaN(v) && v !== Math.round(v)) $qty.val(Math.max(1, Math.round(v)));
+            }
+        }
+        function optionIsDecimal($option) {
+            return !!Number($option.data('desimal'));
+        }
+
         //TODO use product's konversiDisplay instead
         function konversiDisplay(qty, konversiQty, satuanBesar, satuan) {
             satuan = satuan || 'PCS';
-            qty = parseInt(qty) || 0;
+            qty = Math.round((parseFloat(qty) || 0) * 1000) / 1000;
             if (!konversiQty || !satuanBesar) return null;
-            var boxes = Math.floor(qty / konversiQty);
-            var rem = qty % konversiQty;
+            var boxes = Math.floor((qty + 0.0005) / konversiQty);
+            var rem = Math.round((qty - boxes * konversiQty) * 1000) / 1000;
+            if (rem < 0.0005) rem = 0;
             if (rem === 0) return boxes + ' ' + satuanBesar;
-            if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + rem + ' ' + satuan;
-            return qty + ' ' + satuan;
+            if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + fmtQty(rem) + ' ' + satuan;
+            return fmtQty(qty) + ' ' + satuan;
         }
         function fmtQtyK(qty, p) {
-            if (!p) return qty;
+            if (!p) return fmtQty(qty);
             var k = konversiDisplay(qty, p.konversi_qty, p.satuan_besar, p.satuan);
-            return qty + (k ? ' <span class="label label-info">' + k + '</span>' : '');
+            return fmtQty(qty) + (k ? ' <span class="label label-info">' + k + '</span>' : '');
         }
 
         function fmtKonversiRatio(p) {
@@ -191,7 +208,7 @@
                         </select>
                     </td>
                     <td>
-                        <input type="number" required value="1" min="1" class="form-control qty" name="product[${index}][qty]">
+                        <input type="number" required value="1" step="any" min="0.001" class="form-control qty" name="product[${index}][qty]">
                         <span class="konversi-display"></span>
                     </td>
                     <td><input required type="text" class="form-control harga_beli numeral-mask" name="product[${index}][harga_beli]"></td>
@@ -239,7 +256,8 @@
                     $select.append($('<option>', {
                         value: product.id,
                         text: product.code + ' ' + product.name + stockText,
-                        'data-serialized': product.is_serialized ? 1 : 0
+                        'data-serialized': product.is_serialized ? 1 : 0,
+                        'data-desimal': product.qty_desimal ? 1 : 0
                     }));
                 });
 
@@ -292,7 +310,7 @@
                 let harga_beli = ($hargaInput.data('mask') !== undefined)
                     ? ($hargaInput.cleanVal() || 0)
                     : (parseFloat($hargaInput.val()) || 0);
-                let subtotal = (qty || 0) * harga_beli;
+                let subtotal = Math.round((parseFloat(qty) || 0) * harga_beli);
                 // Set formatted subtotal (readonly)
                 $row.find('.subtotal').val(formatRupiah(subtotal));
                 total += subtotal;
@@ -316,7 +334,7 @@
         function updateKonversiDisplay($row) {
             if (!currentProducts) return;
             let productId = $row.find('.product').val();
-            let qty = parseInt($row.find('.qty').val()) || 0;
+            let qty = parseFloat($row.find('.qty').val()) || 0;
             let prod = currentProducts.find(function(p) { return p.id == productId; });
             let k = prod ? konversiDisplay(qty, prod.konversi_qty, prod.satuan_besar, prod.satuan) : null;
             $row.find('.konversi-display').html(k ? '<span class="label label-info">' + k + '</span>' : '');
@@ -342,6 +360,7 @@
                 qtyInput.prop('readonly', false);
                 qtyInput.val(1);
             }
+            applyQtyMode(qtyInput, optionIsDecimal($(this).find('option:selected')));
 
             updateKonversiDisplay($row);
 
@@ -457,7 +476,7 @@
 
             sorted.forEach(function (p) {
                 const isUnder = p.is_under_minimum;
-                const suggestedQty = Math.max(0, Number(p.effective_min ?? p.min_stock ?? 0) - Number(p.stock_count ?? 0));
+                const suggestedQty = Math.max(0, Math.round((Number(p.effective_min ?? p.min_stock ?? 0) - Number(p.stock_count ?? 0)) * 1000) / 1000);
 
                 const $tr = $('<tr>').addClass(isUnder ? 'danger' : '');
 
@@ -476,13 +495,21 @@
                     .css('width', '70px')
                     .val(isUnder ? suggestedQty : 0)
                     .on('input', function() {
-                        // 1. Hapus semua karakter yang bukan angka (termasuk tanda minus '-')
-                        let value = $(this).val().replace(/[^0-9]/g, '');
-
-                        // 2. Jika ada angka 0 di depan diikuti angka lain (misal: '02'), ubah jadi '2'
-                        // Tapi jika hanya '0' saja, biarkan tetap '0'
-                        if (value.length > 1 && value.startsWith('0')) {
-                            value = parseInt(value, 10).toString();
+                        let value;
+                        if (p.qty_desimal) {
+                            // Produk desimal: angka + satu pemisah desimal (koma/titik), maks 3 angka di belakangnya
+                            value = $(this).val().replace(/[^0-9.,]/g, '').replace(',', '.');
+                            let parts = value.split('.');
+                            if (parts.length > 2) parts = [parts[0], parts.slice(1).join('')];
+                            if (parts.length === 2) parts[1] = parts[1].substring(0, 3);
+                            value = parts.join('.');
+                            if (/^0[0-9]/.test(value)) value = value.replace(/^0+/, '') || '0';
+                        } else {
+                            // Produk biasa: hanya bilangan bulat
+                            value = $(this).val().replace(/[^0-9]/g, '');
+                            if (value.length > 1 && value.startsWith('0')) {
+                                value = parseInt(value, 10).toString();
+                            }
                         }
 
                         $(this).val(value);
@@ -529,7 +556,7 @@
                 }
             });
             $(document).off('input', '.cek-qty').on('input', '.cek-qty', function() {
-                var qty = parseInt($(this).val()) || 0;
+                var qty = parseFloat($(this).val()) || 0;
                 var $check = $(this).closest('tr').find('.cek-product-check');
                 if (qty > 0) {
                     $check.prop('checked', true);
@@ -558,7 +585,7 @@
 
             cekBarangTable.rows().nodes().each(function (node) {
                 const $check = $(node).find('.cek-product-check:checked');
-                const qty = parseInt($(node).find('.cek-qty').val()) || 0;
+                const qty = parseFloat($(node).find('.cek-qty').val()) || 0;
                 if ($check.length && qty > 0) { // tambah pengecekan qty > 0
                     const $row = $(node);
                     selected.push({

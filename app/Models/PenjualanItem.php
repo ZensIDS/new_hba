@@ -48,6 +48,7 @@ class PenjualanItem extends Model
     ];
 
     protected $casts = [
+        'qty' => 'float',
         'hpp' => 'float',
         'pajak_value' => 'float',
         'pajak_amount' => 'float',

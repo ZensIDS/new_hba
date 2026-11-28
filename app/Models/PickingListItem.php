@@ -22,6 +22,8 @@ class PickingListItem extends Model
     ];
 
     protected $casts = [
+        'qty_to_pick' => 'float',
+        'qty_picked' => 'float',
         'is_picked' => 'boolean',
     ];
 

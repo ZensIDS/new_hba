@@ -18,6 +18,7 @@ class RefundPenjualanItem extends Model
     ];
 
     protected $casts = [
+        'qty' => 'float',
         'unit_price' => 'float',
         'subtotal' => 'float',
     ];

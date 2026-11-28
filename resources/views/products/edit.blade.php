@@ -87,6 +87,36 @@
                                     </div>
                                 @enderror
                             </div>
+                            <!-- Qty desimal -->
+                            <div class="col-md-6 form-group">
+                                <label for="">Qty Desimal</label>
+                                <div>
+                                    <input type="hidden" name="qty_desimal" value="0">
+                                    <label style="font-weight: normal;">
+                                        <input type="checkbox" name="qty_desimal" value="1" id="qty-desimal-checkbox"
+                                            {{ old('qty_desimal', $product->qty_desimal ?? false) ? 'checked' : '' }}>
+                                        Boleh qty pecahan (mis. 1,25 kg)
+                                    </label>
+                                </div>
+                                <small class="text-muted">Centang untuk barang timbangan/curah (kg, gram, liter, ml). Barang satuan (pcs, dus) biarkan tidak dicentang.</small>
+                                @error('qty_desimal')
+                                    <div class="invalid-feedback text-danger">{{ $message }}</div>
+                                @enderror
+                                <script>
+                                    (function () {
+                                        var satuan = document.querySelector('input[name="satuan"]');
+                                        var box = document.getElementById('qty-desimal-checkbox');
+                                        if (!satuan || !box) return;
+                                        var units = ['kg', 'kilo', 'kilogram', 'gram', 'gr', 'g', 'liter', 'ltr', 'l', 'ml', 'mililiter'];
+                                        var touched = false;
+                                        box.addEventListener('change', function () { touched = true; });
+                                        satuan.addEventListener('input', function () {
+                                            if (touched) return;
+                                            box.checked = units.indexOf(satuan.value.trim().toLowerCase()) !== -1;
+                                        });
+                                    })();
+                                </script>
+                            </div>
                             <div class="col-md-6 form-group">
                                 <label for="">Model</label>
                                 <input type="text" class="form-control" name="model"

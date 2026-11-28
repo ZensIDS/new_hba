@@ -213,6 +213,11 @@
 @section('page-script')
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.mask/1.14.16/jquery.mask.min.js"></script>
     <script>
+        // Format qty Indonesia: 2 -> "2", 1.25 -> "1,25"
+        function fmtQty(n) {
+            n = Math.round((parseFloat(n) || 0) * 1000) / 1000;
+            return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+        }
         var dtSupplier = null;
         var dtOutlet   = null;
         var supplierSelected = new Set();
@@ -323,9 +328,9 @@
         function recalcTotal() {
             var total = 0;
             $('#supplier-repeater tr').each(function() {
-                var qty   = parseInt($(this).find('.input-qty').val()) || 0;
+                var qty   = parseFloat($(this).find('.input-qty').val()) || 0;
                 var harga = parseInt($(this).find('.input-harga').val().replace(/,/g, '')) || 0;
-                total += qty * harga;
+                total += Math.round(qty * harga);
             });
             $('#total-supplier').val(total.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','));
         }
@@ -525,10 +530,10 @@
                         </td>
                         <td><span class="label label-default">${item.sku}</span></td>
                         <td><small class="text-muted">${item.pembelian_code}</small></td>
-                        <td><span class="badge bg-blue">${item.qty_available}</span></td>
+                        <td><span class="badge bg-blue">${fmtQty(item.qty_available)}</span></td>
                         <td>
-                            <input type="number" class="form-control input-qty" style="width:70px" name="product[${i}][qty]" value="1"
-                                min="1" max="${item.qty_available}" required>
+                            <input type="number" class="form-control input-qty" style="width:90px" name="product[${i}][qty]" value="1"
+                                step="${item.qty_desimal ? '0.001' : '1'}" min="${item.qty_desimal ? '0.001' : '1'}" max="${item.qty_available}" required>
                         </td>
                         <td>
                             <input type="text" class="form-control numeral-mask input-harga" style="width:100px" name="product[${i}][harga]"
@@ -619,11 +624,11 @@
                         </td>
                         <td><span class="label label-default">${item.sku}</span></td>
                         <td><small class="text-muted">${item.do_code}</small></td>
-                        <td><span class="badge bg-green">${item.qty_available}</span></td>
+                        <td><span class="badge bg-green">${fmtQty(item.qty_available)}</span></td>
                         <td>
-                            <input type="number" class="form-control" style="width:70px"
+                            <input type="number" class="form-control" style="width:90px"
                                 name="product[${i}][qty]" value="1"
-                                min="1" max="${item.qty_available}" required>
+                                step="${item.qty_desimal ? '0.001' : '1'}" min="${item.qty_desimal ? '0.001' : '1'}" max="${item.qty_available}" required>
                         </td>
                         <td>
                             <input type="text" class="form-control" name="product[${i}][alasan]"

@@ -22,6 +22,8 @@ class DeliveryOrderItem extends Model
     ];
 
     protected $casts = [
+        'qty' => 'float',
+        'qty_sent' => 'float',
         'expired_at' => 'date',
     ];
 

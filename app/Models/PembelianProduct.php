@@ -24,6 +24,8 @@ class PembelianProduct extends Model
     ];
 
     protected $casts = [
+        'qty' => 'float',
+        'qty_diterima' => 'float',
         'expired_at' => 'datetime',
         'serial_numbers' => 'array',
     ];
