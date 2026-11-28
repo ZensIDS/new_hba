@@ -12,12 +12,12 @@
             try {
                 var url = new URL(window.location.href);
                 var chosen = url.searchParams.get('paper');
-                if (chosen === '58' || chosen === '80' || chosen === 'faktur') {
+                if (chosen === '58' || chosen === '80' || chosen === 'faktur' || chosen === 'a4') {
                     window.localStorage.setItem('receipt-paper', chosen);
                     return;
                 }
                 var saved = window.localStorage.getItem('receipt-paper');
-                if (saved === '58' || saved === '80' || saved === 'faktur') {
+                if (saved === '58' || saved === '80' || saved === 'faktur' || saved === 'a4') {
                     url.searchParams.set('paper', saved);
                     window.location.replace(url.toString());
                 }
@@ -186,6 +186,7 @@
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'faktur']) }}">Faktur</a>
+            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'a4']) }}">A4</a>
         </div>
         <div class="tips">
             <b>Supaya pas di printer thermal:</b><br>

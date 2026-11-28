@@ -301,7 +301,17 @@ class PenjualanController extends Controller
         $this->authorizeOutlet($penjualan->outlet_id);
 
         // paper=faktur -> faktur penjualan continuous form 9,5 x 11 inch (24,13 x 27,94 cm)
-        $view = request('paper') === 'faktur' ? 'penjualan.print-faktur' : 'penjualan.print';
+        // paper=a4     -> nota/invoice A4 (portrait) untuk printer biasa (inkjet/laser)
+        $paper = request('paper');
+
+        if ($paper === 'a4') {
+            return view('penjualan.print-a4', [
+                'penjualan' => $penjualan,
+                'banks' => \App\Models\Bank::orderBy('id')->limit(3)->get(),
+            ]);
+        }
+
+        $view = $paper === 'faktur' ? 'penjualan.print-faktur' : 'penjualan.print';
 
         return view($view, [
             'penjualan' => $penjualan,
