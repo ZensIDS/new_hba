@@ -3,7 +3,7 @@
 @php
     $chosenProducts = old('products', $selectedProducts);
     $chosenOutlets = old('outlet_ids', $selectedOutlets);
-    $bonusRows = old('bonuses', $bonuses->map(fn ($bonus) => ['name' => $bonus->name, 'qty' => $bonus->qty])->all());
+    $bonusRows = old('bonuses', $bonuses->map(fn ($bonus) => ['name' => $bonus->name, 'qty' => \App\Support\Qty::plain($bonus->qty)])->all());
 @endphp
 
 @section('title', $isEdit ? 'Edit Promotion' : 'Create Promotion')
@@ -27,8 +27,8 @@
                 <div class="col-md-3 form-group bundle-field"><label>Bundle saving <small>(optional)</small></label><div class="input-group"><span class="input-group-addon">Rp</span><input name="bundle_price" data-currency-input data-currency-decimals="0" class="form-control" value="{{ old('bundle_price', $promotion->bundle_price) }}" min="0"></div><small>Saving per qualifying bundle.</small></div>
             </div>
             <div class="row">
-                <div class="col-md-3 form-group"><label id="max-qty-label">Max discounted units / transaction</label><input name="max_qty" type="number" min="1" class="form-control" value="{{ old('max_qty', $promotion->max_qty) }}"><small>Leave empty for unlimited.</small></div>
-                <div class="col-md-3 form-group"><label>Total promo quota</label><input name="quota_qty" type="number" min="1" class="form-control" value="{{ old('quota_qty', $promotion->quota_qty) }}"><small>Rafaksi = units; bundle = bundles.</small></div>
+                <div class="col-md-3 form-group"><label id="max-qty-label">Max discounted units / transaction</label><input name="max_qty" type="number" min="0.001" step="0.001" class="form-control" value="{{ old('max_qty', $promotion->max_qty !== null ? \App\Support\Qty::plain($promotion->max_qty) : null) }}"><small>Leave empty for unlimited.</small></div>
+                <div class="col-md-3 form-group"><label>Total promo quota</label><input name="quota_qty" type="number" min="0.001" step="0.001" class="form-control" value="{{ old('quota_qty', $promotion->quota_qty !== null ? \App\Support\Qty::plain($promotion->quota_qty) : null) }}"><small>Rafaksi = units; bundle = bundles.</small></div>
                 <div class="col-md-3 form-group"><label>Minimum purchase</label><div class="input-group"><span class="input-group-addon">Rp</span><input name="min_purchase" data-currency-input data-currency-decimals="0" class="form-control" value="{{ old('min_purchase', $promotion->min_purchase) }}" min="0"></div><small>Checked against the transaction subtotal.</small></div>
                 <div class="col-md-3 form-group"><label>Active period</label><input type="text" name="daterange" id="promotion-daterange" class="form-control" value="{{ old('daterange', $promotion->start_at && $promotion->end_at ? $promotion->start_at->format('Y-m-d H:i').' - '.$promotion->end_at->format('Y-m-d H:i') : '') }}"><small>Use date and time.</small></div>
             </div>
@@ -49,7 +49,7 @@
             </tbody></table></div>
 
             <div class="bundle-field" style="margin-top:20px"><h4>Free bonus items <small>(optional)</small></h4><p class="help-block">Examples: “Mug”, quantity 1; or “Product A”, quantity 1 for buy-one-get-one. These rows do not reduce stock.</p><div id="bonus-rows">
-                @foreach($bonusRows as $index => $bonus)<div class="row bonus-row" style="margin-bottom:8px"><div class="col-md-8"><input name="bonuses[{{ $index }}][name]" class="form-control" placeholder="Bonus name" value="{{ $bonus['name'] ?? '' }}"></div><div class="col-md-3"><input name="bonuses[{{ $index }}][qty]" type="number" min="1" class="form-control" placeholder="Qty" value="{{ $bonus['qty'] ?? 1 }}"></div><div class="col-md-1"><button type="button" class="btn btn-danger remove-bonus"><i class="fa fa-trash"></i></button></div></div>@endforeach
+                @foreach($bonusRows as $index => $bonus)<div class="row bonus-row" style="margin-bottom:8px"><div class="col-md-8"><input name="bonuses[{{ $index }}][name]" class="form-control" placeholder="Bonus name" value="{{ $bonus['name'] ?? '' }}"></div><div class="col-md-3"><input name="bonuses[{{ $index }}][qty]" type="number" min="0.001" step="0.001" class="form-control" placeholder="Qty" value="{{ $bonus['qty'] ?? 1 }}"></div><div class="col-md-1"><button type="button" class="btn btn-danger remove-bonus"><i class="fa fa-trash"></i></button></div></div>@endforeach
             </div><button type="button" class="btn btn-default" id="add-bonus"><i class="fa fa-plus"></i> Add bonus item</button></div>
         </div><div class="box-footer"><a href="{{ route('promotion.index') }}" class="btn btn-default">Back</a> <button class="btn btn-primary"><i class="fa fa-save"></i> Save promotion</button></div></div>
     </form>
@@ -73,7 +73,7 @@ $(function () {
     $('.promotion-product').on('change', function () { $('.product-qty[data-product-id="'+$(this).data('product-id')+'"]').prop('disabled', !this.checked); });
     $('#promotion-product-scan').on('keydown', function(event){ if(event.key !== 'Enter') return; event.preventDefault(); const code = this.value.trim().toLowerCase(); const checkbox = $('.promotion-product').filter(function(){ return String($(this).data('code')).toLowerCase() === code; }).first(); if(!checkbox.length){ alert('Product barcode not found.'); return; } checkbox.prop('checked', true).trigger('change'); this.value = ''; });
     let bonusIndex = {{ count($bonusRows) }};
-    $('#add-bonus').on('click', function(){ const i = bonusIndex++; $('#bonus-rows').append(`<div class="row bonus-row" style="margin-bottom:8px"><div class="col-md-8"><input name="bonuses[${i}][name]" class="form-control" placeholder="Bonus name"></div><div class="col-md-3"><input name="bonuses[${i}][qty]" type="number" min="1" value="1" class="form-control" placeholder="Qty"></div><div class="col-md-1"><button type="button" class="btn btn-danger remove-bonus"><i class="fa fa-trash"></i></button></div></div>`); });
+    $('#add-bonus').on('click', function(){ const i = bonusIndex++; $('#bonus-rows').append(`<div class="row bonus-row" style="margin-bottom:8px"><div class="col-md-8"><input name="bonuses[${i}][name]" class="form-control" placeholder="Bonus name"></div><div class="col-md-3"><input name="bonuses[${i}][qty]" type="number" min="0.001" step="0.001" value="1" class="form-control" placeholder="Qty"></div><div class="col-md-1"><button type="button" class="btn btn-danger remove-bonus"><i class="fa fa-trash"></i></button></div></div>`); });
     $(document).on('click', '.remove-bonus', function(){ $(this).closest('.bonus-row').remove(); });
 });
 </script>

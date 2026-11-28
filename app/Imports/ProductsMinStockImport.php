@@ -14,7 +14,7 @@ class ProductsMinStockImport implements ToModel, WithHeadingRow, SkipsEmptyRows
         $product = Product::where('code', $row['kode'])->first();
 
         if ($product) {
-            $product->update(['min_stock' => $row['min_stock'] ?? 0]);
+            $product->update(['min_stock' => \App\Support\Qty::parse($row['min_stock'] ?? null) ?? 0]);
         }
 
         return null;

@@ -193,19 +193,26 @@
             function formatRupiah(amount) { return idrFormat.format(amount || 0); }
             function currentOutlet() { return $('#filterOutlet').val() || fixedOutletId || ''; }
 
+            function fmtQty(n) {
+                n = Math.round((parseFloat(n) || 0) * 1000) / 1000;
+                return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+            }
+
             function konversiDisplay(qty) {
-                qty = parseInt(qty) || 0;
+                qty = Math.round((parseFloat(qty) || 0) * 1000) / 1000;
                 if (!productMeta.konversi_qty || !productMeta.satuan_besar) return null;
-                var boxes = Math.floor(qty / productMeta.konversi_qty);
-                var rem = qty % productMeta.konversi_qty;
+                var satuan = productMeta.satuan || 'PCS';
+                var boxes = Math.floor((qty + 0.0005) / productMeta.konversi_qty);
+                var rem = Math.round((qty - boxes * productMeta.konversi_qty) * 1000) / 1000;
+                if (rem < 0.0005) rem = 0;
                 if (rem === 0) return boxes + ' ' + productMeta.satuan_besar;
-                if (boxes > 0) return boxes + ' ' + productMeta.satuan_besar + ' ' + rem + ' ' + (productMeta.satuan || 'PCS');
-                return qty + ' ' + (productMeta.satuan || 'PCS');
+                if (boxes > 0) return boxes + ' ' + productMeta.satuan_besar + ' ' + fmtQty(rem) + ' ' + satuan;
+                return fmtQty(qty) + ' ' + satuan;
             }
 
             function qtyDisplay(qty) {
                 var converted = konversiDisplay(qty);
-                return escapeHtml(qty) + (converted ? ' <span class="label label-info">' + escapeHtml(converted) + '</span>' : '');
+                return escapeHtml(fmtQty(qty)) + (converted ? ' <span class="label label-info">' + escapeHtml(converted) + '</span>' : '');
             }
 
             function destroyTable() {

@@ -233,20 +233,20 @@
                             </thead>
                             <tbody>
                                 @forelse($lowVelocityProducts as $p)
-                                    <tr class="{{ $p->current_stock === 0 ? 'danger' : 'warning' }}">
+                                    <tr class="{{ \App\Support\Qty::lte($p->current_stock, 0) ? 'danger' : 'warning' }}">
                                         <td>
                                             <strong>{{ $p->name }}</strong>
                                             <br><small class="text-muted">{{ $p->code }}</small>
                                         </td>
-                                        <td class="text-center">{{ $p->current_stock }}</td>
+                                        <td class="text-center">@qty($p->current_stock)</td>
                                         <td class="text-center">
-                                            {{ $p->effective_min }}
+                                            @qty($p->effective_min)
                                             @if($p->adjustment_percentage > 0)
                                                 <br><small class="text-info">+{{ $p->adjustment_percentage }}%</small>
                                             @endif
                                         </td>
                                         <td class="text-center">
-                                            <span class="label label-danger">-{{ $p->deficit }}</span>
+                                            <span class="label label-danger">-@qty($p->deficit)</span>
                                         </td>
                                     </tr>
                                 @empty

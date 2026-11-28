@@ -14,6 +14,7 @@ use App\Models\RefundPenjualanItem;
 use App\Services\OutletStockService;
 use App\Services\PriceCalculator;
 use App\Support\OutletAccess;
+use App\Support\Qty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -88,10 +89,11 @@ class RefundPenjualanController extends Controller
                         'owner_stock_id' => $item->owner_stock_id,
                         'name' => $item->product?->name ?? 'Produk dihapus',
                         'code' => $item->product?->code,
-                        'qty' => (int) $item->qty,
-                        'available_qty' => max(0, (int) $item->qty - (int) ($returned[$item->id] ?? 0)),
+                        'qty' => Qty::normalize($item->qty),
+                        'available_qty' => max(0.0, Qty::normalize((float) $item->qty - (float) ($returned[$item->id] ?? 0))),
+                        'qty_desimal' => (bool) $item->product?->allowsDecimalQty(),
                         'price' => (float) $item->price,
-                        'subtotal' => (float) ($item->subtotal ?? ((int) $item->qty * (float) $item->price)),
+                        'subtotal' => (float) ($item->subtotal ?? Qty::money($item->qty, $item->price)),
                     ];
                 })->values(),
             ];
@@ -156,7 +158,8 @@ class RefundPenjualanController extends Controller
             'name' => $product->name,
             'code' => $product->code,
             'owner_stock_id' => $stock?->id,
-            'stock_qty' => (int) ($stock?->qty ?? 0),
+            'stock_qty' => Qty::normalize($stock?->qty ?? 0),
+            'qty_desimal' => $product->allowsDecimalQty(),
             'price' => (float) $price['price'],
         ]);
     }
@@ -197,8 +200,9 @@ class RefundPenjualanController extends Controller
                 'name' => $stock->product?->name ?? 'Produk dihapus',
                 'code' => $stock->product?->code,
                 'sku' => $stock->sku,
-                'qty' => (int) $stock->qty,
-                'available_qty' => (int) $stock->qty,
+                'qty' => Qty::normalize($stock->qty),
+                'available_qty' => Qty::normalize($stock->qty),
+                'qty_desimal' => (bool) $stock->product?->allowsDecimalQty(),
                 'price' => (float) $price,
             ];
         })->values());
@@ -207,6 +211,20 @@ class RefundPenjualanController extends Controller
     public function store(Request $request, PriceCalculator $calculator, OutletStockService $stockService)
     {
         $outletId = OutletAccess::id($request);
+
+        // Qty boleh koma ("1,25") atau titik ("1.25"); dinormalkan ke angka sebelum divalidasi.
+        foreach (['returns', 'replacements'] as $group) {
+            $rows = $request->input($group);
+            if (is_array($rows)) {
+                foreach ($rows as $key => $row) {
+                    if (is_array($row) && array_key_exists('qty', $row)) {
+                        $rows[$key]['qty'] = Qty::parse($row['qty']) ?? $row['qty'];
+                    }
+                }
+                $request->merge([$group => $rows]);
+            }
+        }
+
         $data = $request->validate([
             'code' => ['required', 'string', 'max:50', 'unique:refund_penjualans,code'],
             'penjualan_id' => ['nullable', 'integer', 'exists:penjualans,id'],
@@ -214,11 +232,11 @@ class RefundPenjualanController extends Controller
             'returns.*.item_id' => ['nullable', 'integer', 'exists:penjualan_items,id'],
             'returns.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'returns.*.owner_stock_id' => ['nullable', 'integer', 'exists:owner_stocks,id'],
-            'returns.*.qty' => ['required', 'integer', 'min:1'],
+            'returns.*.qty' => ['required', 'numeric', 'min:0.001'],
             'replacements' => ['required', 'array', 'min:1'],
             'replacements.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'replacements.*.owner_stock_id' => ['nullable', 'integer', 'exists:owner_stocks,id'],
-            'replacements.*.qty' => ['required', 'integer', 'min:1'],
+            'replacements.*.qty' => ['required', 'numeric', 'min:0.001'],
             'difference_paid' => ['nullable', 'numeric', 'min:0'],
             'payment_method_name' => ['nullable', 'string', 'max:100'],
             'payment_reference' => ['nullable', 'string', 'max:150'],
@@ -280,7 +298,7 @@ class RefundPenjualanController extends Controller
                         ->groupBy('penjualan_item_id')->pluck('qty', 'penjualan_item_id')
                     : collect();
                 $requestedReturnQty = $returnRows->filter(fn ($row) => ! empty($row['item_id']))
-                    ->groupBy('item_id')->map(fn ($rows) => $rows->sum('qty'));
+                    ->groupBy('item_id')->map(fn ($rows) => Qty::normalize($rows->sum(fn ($row) => (float) $row['qty'])));
                 $productIds = $returnRows->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->unique();
                 $products = $productIds->isNotEmpty()
                     ? Product::whereIn('id', $productIds->all())->get()->keyBy('id')
@@ -317,9 +335,16 @@ class RefundPenjualanController extends Controller
                     if (! $product) {
                         throw ValidationException::withMessages(['returns' => 'Produk barang retur tidak ditemukan.']);
                     }
+                    $returnQty = Qty::normalize($row['qty']);
+                    if (! $product->allowsDecimalQty() && ! Qty::isWhole($returnQty)) {
+                        throw ValidationException::withMessages(['returns' => "Qty retur {$product->name} harus bilangan bulat (produk ini tidak boleh qty desimal)."]);
+                    }
+                    if ($product->allowsDecimalQty() && Qty::hasTooManyDecimals($returnQty)) {
+                        throw ValidationException::withMessages(['returns' => "Qty retur {$product->name} maksimal 3 angka di belakang koma."]);
+                    }
                     if ($saleItem) {
-                        $remainingQty = (int) $saleItem->qty - (int) ($alreadyReturned[$saleItem->id] ?? 0);
-                        if ((int) $requestedReturnQty[$saleItem->id] > $remainingQty) {
+                        $remainingQty = Qty::normalize((float) $saleItem->qty - (float) ($alreadyReturned[$saleItem->id] ?? 0));
+                        if (! Qty::gte($remainingQty, (float) $requestedReturnQty[$saleItem->id])) {
                             throw ValidationException::withMessages(['returns' => "Jumlah retur {$product->name} melebihi sisa jumlah item pada invoice."]);
                         }
                     }
@@ -342,10 +367,10 @@ class RefundPenjualanController extends Controller
                         'product' => $product,
                         'stock' => $stock,
                         'ownerStockId' => $stock?->id,
-                        'qty' => (int) $row['qty'],
+                        'qty' => $returnQty,
                         'unit_price' => $unitPrice,
                     ];
-                    $returnedTotal += $unitPrice * (int) $row['qty'];
+                    $returnedTotal += Qty::money($returnQty, $unitPrice);
                 }
 
                 $replacementRows = collect($data['replacements'])->values();
@@ -364,7 +389,7 @@ class RefundPenjualanController extends Controller
                     if ($stock && (int) $stock->product_id !== $productId) {
                         throw ValidationException::withMessages(['replacements' => 'Batch stock barang pengganti tidak sesuai dengan produk.']);
                     }
-                    $replacementQuantities[$productId] = ($replacementQuantities[$productId] ?? 0) + (int) $row['qty'];
+                    $replacementQuantities[$productId] = Qty::normalize(($replacementQuantities[$productId] ?? 0) + Qty::normalize($row['qty']));
                 }
 
                 $returnedTotal = $calculator->money($returnedTotal);
@@ -399,27 +424,33 @@ class RefundPenjualanController extends Controller
                 $replacementTotal = 0;
                 foreach ($replacementQuantities as $productId => $requestedQty) {
                     $product = $replacementProducts->get($productId);
-                    $remainingQty = (int) $requestedQty;
+                    $remainingQty = Qty::normalize($requestedQty);
+                    if ($product && ! $product->allowsDecimalQty() && ! Qty::isWhole($remainingQty)) {
+                        throw ValidationException::withMessages(['replacements' => "Qty pengganti {$product->name} harus bilangan bulat (produk ini tidak boleh qty desimal)."]);
+                    }
+                    if ($product && $product->allowsDecimalQty() && Qty::hasTooManyDecimals($remainingQty)) {
+                        throw ValidationException::withMessages(['replacements' => "Qty pengganti {$product->name} maksimal 3 angka di belakang koma."]);
+                    }
                     foreach ($replacementStocks->get($productId, collect()) as $stock) {
-                        if ($remainingQty <= 0) {
+                        if (Qty::lte($remainingQty, 0)) {
                             break;
                         }
-                        $qty = min($remainingQty, (int) $stock->qty);
-                        if ($qty < 1) {
+                        $qty = Qty::normalize(min($remainingQty, (float) $stock->qty));
+                        if (Qty::lte($qty, 0)) {
                             continue;
                         }
                         $price = $calculator->calculateItem(
                             app(\App\Services\LatestHpp::class)->forProduct((int) $outletId, (int) $productId),
                             $rules->get($productId), $product
                         )['price'];
-                        $subtotal = (float) $price * $qty;
+                        $subtotal = Qty::money($qty, $price);
                         $replacementItems[] = [
                             'stock' => $stock, 'qty' => $qty, 'unit_price' => (float) $price, 'subtotal' => $subtotal,
                         ];
                         $replacementTotal += $subtotal;
-                        $remainingQty -= $qty;
+                        $remainingQty = Qty::normalize($remainingQty - $qty);
                     }
-                    if ($remainingQty > 0) {
+                    if (! Qty::lte($remainingQty, 0)) {
                         throw ValidationException::withMessages(['replacements' => "Jumlah stock {$product?->name} tidak mencukupi."]);
                     }
                 }
@@ -452,7 +483,7 @@ class RefundPenjualanController extends Controller
                         'type' => 'return', 'product_id' => $returnItem['product']->id,
                         'penjualan_item_id' => $returnItem['saleItem']?->id, 'owner_stock_id' => $returnItem['ownerStockId'],
                         'qty' => $returnItem['qty'], 'unit_price' => $returnItem['unit_price'],
-                        'subtotal' => $calculator->money($returnItem['unit_price'] * $returnItem['qty']),
+                        'subtotal' => Qty::money($returnItem['qty'], $returnItem['unit_price']),
                     ]);
                 }
                 foreach ($replacementItems as $replacement) {

@@ -163,9 +163,9 @@
                     <td><input type="text" class="form-control product-name" value="${item.product_name}" data-stock-id="${item.id}" data-product-id="${item.product_id}" disabled /></td>
                     <td><input type="text" class="form-control sku" value="${item.sku}" disabled /></td>
                     <td><input type="text" class="form-control satuan" value="${item.satuan}" disabled /></td>
-                    <td><input type="number" step="0.01" class="form-control stock_fisik" value="${item.qty}" /></td>
-                    <td><input type="number" class="form-control stock_dikartu" value="${item.qty}" disabled /></td>
-                    <td><input type="number" step="0.01" class="form-control selisih" value="0" disabled /></td>
+                    <td><input type="number" step="${item.qty_desimal ? '0.001' : '1'}" class="form-control stock_fisik" value="${item.qty}" data-desimal="${item.qty_desimal ? 1 : 0}" /></td>
+                    <td><input type="number" step="0.001" class="form-control stock_dikartu" value="${item.qty}" disabled /></td>
+                    <td><input type="number" step="0.001" class="form-control selisih" value="0" disabled /></td>
                     <td><input type="text" class="form-control keterangan" value="" /></td>
                 </tr>
             `;
@@ -180,7 +180,7 @@
                     const row = $(this).closest('tr');
                     const stockFisik = parseFloat($(this).val()) || 0;
                     const stockKartu = parseFloat(row.find('.stock_dikartu').val()) || 0;
-                    const selisih = (stockFisik - stockKartu).toFixed(2);
+                    const selisih = (Math.round((stockFisik - stockKartu) * 1000) / 1000);
                     row.find('.selisih').val(selisih);
                 });
             }
@@ -249,7 +249,8 @@
                                             data-product-id="${s.product_id}"
                                             data-sku="${s.sku}"
                                             data-satuan="${s.satuan}"
-                                            data-qty="${s.qty}">
+                                            data-qty="${s.qty}"
+                                            data-desimal="${s.qty_desimal ? 1 : 0}">
                                         ${s.product_name} - SKU: ${s.sku}
                                     </option>
                                 `).join('')}
@@ -257,9 +258,9 @@
                 </td>
                 <td><input type="text" class="form-control sku" disabled /></td>
                 <td><input type="text" class="form-control satuan" disabled /></td>
-                <td><input type="number" step="0.01" class="form-control stock_fisik" value="0" /></td>
+                <td><input type="number" step="0.001" class="form-control stock_fisik" value="0" /></td>
                 <td><input type="number" class="form-control stock_dikartu" disabled /></td>
-                <td><input type="number" step="0.01" class="form-control selisih" disabled /></td>
+                <td><input type="number" step="0.001" class="form-control selisih" disabled /></td>
                 <td><input type="text" class="form-control keterangan" /></td>
             </tr>
         `;
@@ -275,7 +276,7 @@
                     row.find('.sku').val(selected.data('sku') || '');
                     row.find('.satuan').val(selected.data('satuan') || '');
                     row.find('.stock_dikartu').val(stockQty);
-                    row.find('.stock_fisik').val(stockQty);
+                    row.find('.stock_fisik').val(stockQty).attr('step', Number(selected.data('desimal')) ? '0.001' : '1');
                     row.find('.selisih').val(0);
                 });
 
@@ -283,7 +284,7 @@
                     const row = $(this).closest('tr');
                     const stockFisik = parseFloat($(this).val()) || 0;
                     const stockKartu = parseFloat(row.find('.stock_dikartu').val()) || 0;
-                    row.find('.selisih').val((stockFisik - stockKartu).toFixed(2));
+                    row.find('.selisih').val(Math.round((stockFisik - stockKartu) * 1000) / 1000);
                 });
             });
 
@@ -315,7 +316,7 @@
                     const systemQty   = parseFloat(row.find('.stock_dikartu').val()) || 0;
                     const physicalQty = parseFloat(row.find('.stock_fisik').val()) || 0;
 
-                    if (stockId && selisih !== 0) {
+                    if (stockId && Math.abs(selisih) > 0.0005) {
                         items.push({
                             stock_id:     stockId,
                             selisih:      selisih,

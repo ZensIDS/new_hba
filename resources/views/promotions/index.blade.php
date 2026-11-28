@@ -45,7 +45,7 @@
                             <td>{{ $promotion->products->pluck('name')->join(', ') }}</td>
                             <td>{{ $promotion->start_at?->format('d/m/Y H:i') ?? '-' }}<br>{{ $promotion->end_at?->format('d/m/Y H:i') ?? '-' }}</td>
                             <td>{{ $promotion->outlets->isNotEmpty() ? $promotion->outlets->pluck('name')->join(', ') : ($promotion->outlet?->name ?? 'All outlets') }}</td>
-                            <td>{{ $status }}<br><small>Terpakai: {{ $promotion->used_qty }}{{ $promotion->quota_qty ? '/'.$promotion->quota_qty : '' }}</small></td>
+                            <td>{{ $status }}<br><small>Terpakai: @qty($promotion->used_qty){!! $promotion->quota_qty ? '/'.e(\App\Support\Qty::format($promotion->quota_qty)) : '' !!}</small></td>
                             <td class="text-nowrap">
                                 <a class="btn btn-warning btn-sm" href="{{ route('promotion.edit', $promotion) }}">Edit</a>
                                 <form action="{{ route('promotion.destroy', $promotion) }}" method="POST" style="display:inline">

@@ -10,6 +10,7 @@ use App\Models\RefundPembelian;
 use App\Models\RefundPenjualan;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Support\Qty;
 use Illuminate\Support\Collection;
 
 /**
@@ -99,7 +100,7 @@ class OwnerKartuStokBuilder
                 $keteranganMap
             );
 
-            $qtyFisik = (int) $stock->qty;
+            $qtyFisik = Qty::normalize($stock->qty);
             $supplier = $stock->stock?->pembelian?->supplier?->name
                 ?? ($stock->source_type === OutletPurchase::class ? ($purchaseSuppliers[$stock->source_id] ?? null) : null)
                 ?? '-';
@@ -113,8 +114,8 @@ class OwnerKartuStokBuilder
                 'supplier'       => $supplier,
                 'hpp'            => $price,
                 'qty'            => $qtyFisik,            // stok fisik (owner_stocks.qty)
-                'saldo_kartu'    => (int) $running,       // hasil jumlah Masuk - Keluar di log
-                'selisih'        => $qtyFisik - (int) $running,
+                'saldo_kartu'    => Qty::normalize($running),       // hasil jumlah Masuk - Keluar di log
+                'selisih'        => Qty::normalize($qtyFisik - $running),
             ]);
         }
 
@@ -140,15 +141,15 @@ class OwnerKartuStokBuilder
                 'supplier'       => '-',
                 'hpp'            => 0.0,
                 'qty'            => 0,
-                'saldo_kartu'    => (int) $running,
-                'selisih'        => 0 - (int) $running,
+                'saldo_kartu'    => Qty::normalize($running),
+                'selisih'        => Qty::normalize(0 - $running),
             ]);
         }
 
-        $totalQty   = (int) $stocks->sum('qty');
-        $totalSaldo = (int) $breakdown->sum('saldo_kartu');
+        $totalQty   = Qty::normalize($stocks->sum('qty'));
+        $totalSaldo = Qty::normalize($breakdown->sum('saldo_kartu'));
         // Nilai persediaan = SUM(stok fisik x HPP) semua batch.
-        $totalNilai = (float) $stocks->sum(fn ($stock) => (int) $stock->qty * (float) $stock->hpp);
+        $totalNilai = (float) $stocks->sum(fn ($stock) => (float) $stock->qty * (float) $stock->hpp);
 
         $suppliersDisplay = $breakdown
             ->pluck('supplier')
@@ -181,7 +182,7 @@ class OwnerKartuStokBuilder
             'product_summary' => [
                 'total_qty'         => $totalQty,
                 'total_saldo_kartu' => $totalSaldo,
-                'total_selisih'     => $totalQty - $totalSaldo,
+                'total_selisih'     => Qty::normalize($totalQty - $totalSaldo),
                 'total_nilai'       => $totalNilai,
                 'batch_count'       => $stocks->count(),
                 'breakdown'         => $breakdown->values(),
@@ -193,15 +194,15 @@ class OwnerKartuStokBuilder
      * Jalankan running balance untuk satu batch, masukkan barisnya ke $rows,
      * lalu kembalikan saldo akhir batch tersebut.
      */
-    protected function walk(Collection $movements, Collection $rows, string $outlet, string $batch, float $price, array $keteranganMap): int
+    protected function walk(Collection $movements, Collection $rows, string $outlet, string $batch, float $price, array $keteranganMap): float
     {
-        $running = 0;
+        $running = 0.0;
 
         foreach ($movements as $movement) {
             $stokAwal  = $running;
-            $masuk     = (int) ($movement->qty_in ?? 0);
-            $keluar    = (int) ($movement->qty_out ?? 0);
-            $stokAkhir = $stokAwal + $masuk - $keluar;
+            $masuk     = Qty::normalize($movement->qty_in ?? 0);
+            $keluar    = Qty::normalize($movement->qty_out ?? 0);
+            $stokAkhir = Qty::normalize($stokAwal + $masuk - $keluar);
 
             $rows->push([
                 'sort_key'   => $movement->created_at->format('Y-m-d H:i:s') . '-' . str_pad((string) $movement->id, 10, '0', STR_PAD_LEFT),

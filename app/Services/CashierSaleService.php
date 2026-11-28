@@ -9,6 +9,7 @@ use App\Models\Penjualan;
 use App\Models\Transaction;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
+use App\Support\Qty;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -33,7 +34,7 @@ class CashierSaleService
         // gabungkan menjadi satu baris per produk supaya nota tidak menampilkan produk ganda.
         $cart = $cart->groupBy('id')->map(function ($rows) {
             $first = $rows->first();
-            $first->pivot->qty = (int) $rows->sum(fn ($row) => (int) $row->pivot->qty);
+            $first->pivot->qty = Qty::normalize($rows->sum(fn ($row) => (float) $row->pivot->qty));
 
             return $first;
         })->values();
@@ -66,19 +67,28 @@ class CashierSaleService
             $discountTotal = 0;
 
             foreach ($cart as $product) {
-                $requestedQty = max(1, (int) $product->pivot->qty);
+                // Qty desimal hanya untuk produk yang ditandai qty_desimal; produk lain harus bulat.
+                $requestedQty = Qty::normalize((float) $product->pivot->qty);
+                if (! $product->allowsDecimalQty()) {
+                    if (! Qty::isWhole($requestedQty)) {
+                        throw new RuntimeException("Qty {$product->name} harus bilangan bulat (produk ini tidak boleh qty desimal).");
+                    }
+                    $requestedQty = (float) max(1, round($requestedQty));
+                } elseif (Qty::lte($requestedQty, 0)) {
+                    $requestedQty = 0.001;
+                }
                 $stocks = $this->lockedStocksForCartItem($product, $outletId);
                 $remaining = $requestedQty;
                 // Harga jual memakai HPP terbaru untuk semua batch; stok tetap berkurang per batch (FIFO).
                 $latestHpp = app(\App\Services\LatestHpp::class)->forProduct((int) $outletId, (int) $product->id);
 
                 foreach ($stocks as $ownerStock) {
-                    if ($remaining <= 0) {
+                    if (Qty::lte($remaining, 0)) {
                         break;
                     }
 
-                    $qty = min($remaining, (int) $ownerStock->qty);
-                    if ($qty <= 0) {
+                    $qty = Qty::normalize(min($remaining, (float) $ownerStock->qty));
+                    if (Qty::lte($qty, 0)) {
                         continue;
                     }
 
@@ -87,17 +97,17 @@ class CashierSaleService
                         $rules->get($product->id),
                         $product
                     );
-                    $lineTotal = (int) ($price['price'] * $qty);
+                    $lineTotal = Qty::money($qty, $price['price']);
                     $allocations[] = compact('product', 'ownerStock', 'qty', 'price') + [
                         'line_total' => $lineTotal,
                         'remaining_total' => $lineTotal,
                     ];
                     $subtotal += $lineTotal;
-                    $discountTotal += (int) ($price['disc_toko_amount'] * $qty);
-                    $remaining -= $qty;
+                    $discountTotal += Qty::money($qty, $price['disc_toko_amount']);
+                    $remaining = Qty::normalize($remaining - $qty);
                 }
 
-                if ($remaining > 0) {
+                if (! Qty::lte($remaining, 0)) {
                     throw new RuntimeException("Stok outlet untuk {$product->name} tidak mencukupi.");
                 }
             }
@@ -191,9 +201,9 @@ class CashierSaleService
                     'stock_id' => $ownerStock->stock_id,
                     'owner_stock_id' => $ownerStock->id,
                     'qty' => $qty,
-                    'price' => $this->calculator->money($allocation['line_total'] / max(1, $qty)),
+                    'price' => $this->calculator->money($allocation['line_total'] / max(Qty::EPSILON, $qty)),
                     'subtotal' => $allocation['line_total'],
-                    'base_price' => $this->calculator->money($allocation['base_line_total'] / max(1, $qty)),
+                    'base_price' => $this->calculator->money($allocation['base_line_total'] / max(Qty::EPSILON, $qty)),
                     'base_subtotal' => $allocation['base_line_total'],
                     'promotion_discount' => $allocation['promotion_discount'],
                     'promotion_details' => $allocation['promotion_details'],

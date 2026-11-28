@@ -10,6 +10,7 @@ use App\Models\RefundPembelianItem;
 use App\Models\Stock;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Support\Qty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -161,6 +162,7 @@ class StockController extends Controller
                 'products.konversi_qty',
                 'products.satuan_besar',
                 'products.satuan',
+                'products.qty_desimal',
                 'categories.name as category_name',
                 'products.lokasi',
             ]);
@@ -182,9 +184,10 @@ class StockController extends Controller
                 'satuan_besar'   => $row->satuan_besar,
                 'satuan'         => $row->satuan ?? 'PCS',
                 'harga_beli'     => (float) $row->harga_beli,
-                'stock_outlet'   => (int) $row->total_owner_qty,
-                'qty_reserved'   => (int) $row->total_reserved,
-                'qty_warehouse'  => (int) $row->total_qty,
+                'qty_desimal'    => (bool) $row->qty_desimal,
+                'stock_outlet'   => Qty::normalize($row->total_owner_qty),
+                'qty_reserved'   => Qty::normalize($row->total_reserved),
+                'qty_warehouse'  => Qty::normalize($row->total_qty),
                 'created_at'     => $row->created_at ? \Carbon\Carbon::parse($row->created_at)->format('h:i a / d-M-Y') : '-',
                 'expired_at'     => $row->expired_at ? \Carbon\Carbon::parse($row->expired_at)->format('d-M-Y') : '-',
                 'status'         => $row->status,
@@ -256,9 +259,9 @@ class StockController extends Controller
                     'date'    => $movement->created_at->format('d M Y H:i'),
                     'user'    => $movement->user?->name ?? 'System',
                     'type'    => $movement->type,
-                    'qty_in'  => $movement->qty_in,
-                    'qty_out' => $movement->qty_out,
-                    'balance' => $movement->balance,
+                    'qty_in'  => Qty::normalize($movement->qty_in),
+                    'qty_out' => Qty::normalize($movement->qty_out),
+                    'balance' => Qty::normalize($movement->balance),
                     'notes'   => $movement->notes,
                 ];
             });
@@ -376,9 +379,10 @@ class StockController extends Controller
                     'product_code'  => $stock->product->code,
                     'sku'           => $stock->sku,
                     'satuan'        => $stock->product->satuan ?? 'pcs',
-                    'qty'           => $stock->qty,
-                    'qty_reserved'  => $stock->qty_reserved,
-                    'qty_available' => $stock->qty_available,
+                    'qty_desimal'   => $stock->product->allowsDecimalQty(),
+                    'qty'           => Qty::normalize($stock->qty),
+                    'qty_reserved'  => Qty::normalize($stock->qty_reserved),
+                    'qty_available' => Qty::normalize($stock->qty_available),
                     'keterangan'    => $stock->adjustment?->keterangan ?? '',
                     'supplier'      => $stock->pembelian?->supplier?->name ?? '-',
                 ];
@@ -393,7 +397,7 @@ class StockController extends Controller
             'adjustment_date'           => 'required|date',
             'items'                     => 'required|array',
             'items.*.stock_id'          => 'required|exists:stocks,id',
-            'items.*.selisih'           => 'required|numeric',
+            'items.*.selisih'           => ['required', 'numeric'],
             'items.*.system_qty'        => 'nullable|numeric',
             'items.*.physical_qty'      => 'nullable|numeric',
             'items.*.keterangan'        => 'nullable|string',
@@ -412,8 +416,24 @@ class StockController extends Controller
         DB::beginTransaction();
         try {
             foreach ($request->items as $item) {
-                if ($item['selisih'] != 0) {
-                    $stock = Stock::find($item['stock_id']);
+                $selisih = Qty::parse($item['selisih']) ?? 0.0;
+
+                if (! Qty::eq($selisih, 0)) {
+                    // Kunci baris supaya dua opname bersamaan tidak saling menimpa qty.
+                    $stock = Stock::with('product')->lockForUpdate()->findOrFail($item['stock_id']);
+                    $label = $stock->product?->name ?? 'produk';
+
+                    // Produk non-desimal: stok fisik hasil opname harus tetap bilangan bulat.
+                    $newQty = Qty::normalize($stock->qty + $selisih);
+                    $allowDecimal = (bool) $stock->product?->allowsDecimalQty();
+
+                    if (! $allowDecimal && ! Qty::isWhole($newQty)) {
+                        throw new \InvalidArgumentException("Stok fisik [{$label}] harus bilangan bulat (produk ini tidak boleh qty desimal).");
+                    }
+
+                    if (Qty::hasTooManyDecimals($selisih)) {
+                        throw new \InvalidArgumentException("Selisih [{$label}] maksimal 3 angka di belakang koma.");
+                    }
 
                     // Create adjustment record
                     $savedAdj = StockAdjustment::create([
@@ -421,15 +441,14 @@ class StockController extends Controller
                         'product_id'      => $stock->product_id,
                         'stock_id'        => $stock->id,
                         'sku'             => $stock->sku,
-                        'quantity'        => $item['selisih'],
-                        'system_qty'      => $item['system_qty'] ?? $stock->qty,
-                        'physical_qty'    => $item['physical_qty'] ?? ($stock->qty + $item['selisih']),
+                        'quantity'        => $selisih,
+                        'system_qty'      => Qty::normalize($item['system_qty'] ?? $stock->qty),
+                        'physical_qty'    => Qty::normalize($item['physical_qty'] ?? $newQty),
                         'reason'          => $item['keterangan'] ?? null,
                         'status'          => 'Selesai',
                         'keterangan'      => $item['keterangan'] ?? null,
                     ]);
 
-                    $newQty = $stock->qty + $item['selisih'];
                     $stock->update(['qty' => $newQty]);
 
                     // Log movement
@@ -439,8 +458,8 @@ class StockController extends Controller
                         'type'           => 'adjustment',
                         'reference_type' => StockAdjustment::class,
                         'reference_id'   => $savedAdj->id,
-                        'qty_in'         => $item['selisih'] > 0 ? $item['selisih'] : 0,
-                        'qty_out'        => $item['selisih'] < 0 ? abs($item['selisih']) : 0,
+                        'qty_in'         => $selisih > 0 ? $selisih : 0,
+                        'qty_out'        => $selisih < 0 ? abs($selisih) : 0,
                         'balance'        => $newQty,
                         'notes'          => "Stock opname adjustment - SKU: {$stock->sku} - " . ($item['keterangan'] ?? 'Stock adjustment'),
                     ]);
@@ -450,6 +469,10 @@ class StockController extends Controller
             DB::commit();
 
             return response()->json(['success' => true, 'message' => 'Stok opname berhasil disimpan']);
+        } catch (\InvalidArgumentException $e) {
+            DB::rollBack();
+
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -511,7 +534,7 @@ class StockController extends Controller
         // Konversi ke collection Stock-like agar kompatibel dengan StockOpnameTemplateExport
         $stocks = $query->get()->map(function ($row) {
             $stock = Stock::find($row->last_stock_id);
-            $stock->qty = (int) ($row->total_qty ?? 0);
+            $stock->qty = Qty::normalize($row->total_qty ?? 0);
             return $stock;
         });
 

@@ -217,8 +217,9 @@
                             <!-- Minimum Stock -->
                             <div class="col-md-6 form-group">
                                 <label for="">Minimum Stock</label>
-                                <input type="text" class="form-control integer-only-input" name="min_stock"
-                                    value="{{ old('min_stock', $product->min_stock ?? 0) }}" min="0"
+                                <input type="text" class="form-control" name="min_stock" inputmode="decimal"
+                                    oninput="this.value = this.value.replace(/[^0-9.,]/g, '')"
+                                    value="{{ old('min_stock', \App\Support\Qty::format($product->min_stock ?? 0)) }}"
                                     placeholder="0">
                                 @error('min_stock')
                                     <div class="invalid-feedback text-danger">

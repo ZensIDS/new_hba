@@ -194,6 +194,11 @@
         $(function () {
             const hasOwner = @json((bool) $selectedOwner);
 
+            function fmtQty(n) {
+                n = Math.round((parseFloat(n) || 0) * 1000) / 1000;
+                return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+            }
+
             function escapeHtml(value) {
                 return $('<div>').text(value == null ? '' : value).html();
             }
@@ -269,10 +274,10 @@
                     { data: 'hpp', render: function (v, type, row) {
                         return '<button type="button" class="btn btn-xs btn-info btn-price-history" data-toggle="modal" data-target="#priceHistoryModal" data-id="' + row.product_id + '">' + formatRupiah(v) + '</button>';
                     } },
-                    { data: 'qty_in' },
-                    { data: 'qty_out' },
-                    { data: 'adjustment' },
-                    { data: 'qty', render: function (v, type, row) { return '<strong>' + v + '</strong> ' + escapeHtml(row.satuan); } },
+                    { data: 'qty_in', render: function (v) { return fmtQty(v); } },
+                    { data: 'qty_out', render: function (v) { return fmtQty(v); } },
+                    { data: 'adjustment', render: function (v) { return fmtQty(v); } },
+                    { data: 'qty', render: function (v, type, row) { return '<strong>' + fmtQty(v) + '</strong> ' + escapeHtml(row.satuan); } },
                     { data: 'expired_at', render: function (v) { return v ? escapeHtml(v) : '-'; } },
                     { data: 'status', render: function (v) {
                         var cls = v === 'available' ? 'success' : (v === 'expired' ? 'danger' : 'default');
@@ -343,7 +348,7 @@
                             return '<tr><td>' + escapeHtml(item.date || '-') + '</td><td>' + escapeHtml(item.user || 'System') + '</td><td>' + escapeHtml(item.event || '-') + '</td><td>' + (changes || '-') + '</td></tr>';
                         }).join('');
                         var movements = (response.movements || []).map(function (item) {
-                            return '<tr><td>' + escapeHtml(item.date || '-') + '</td><td>' + escapeHtml(item.user || 'System') + '</td><td>' + escapeHtml(item.type || '-') + '</td><td>' + (item.qty_in || 0) + '</td><td>' + (item.qty_out || 0) + '</td><td>' + (item.balance ?? 0) + '</td><td>' + escapeHtml(item.notes || '-') + '</td></tr>';
+                            return '<tr><td>' + escapeHtml(item.date || '-') + '</td><td>' + escapeHtml(item.user || 'System') + '</td><td>' + escapeHtml(item.type || '-') + '</td><td>' + fmtQty(item.qty_in) + '</td><td>' + fmtQty(item.qty_out) + '</td><td>' + fmtQty(item.balance) + '</td><td>' + escapeHtml(item.notes || '-') + '</td></tr>';
                         }).join('');
 
                         $('#owner-stock-activity').html(activities || '<tr><td colspan="4" class="text-center">No activity found.</td></tr>');

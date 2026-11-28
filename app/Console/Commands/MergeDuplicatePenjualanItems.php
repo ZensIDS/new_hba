@@ -160,19 +160,19 @@ class MergeDuplicatePenjualanItems extends Command
 
             $keep = $group->first();
             $duplicates = $group->slice(1);
-            $newQty = (int) $group->sum('qty');
+            $newQty = \App\Support\Qty::normalize($group->sum('qty'));
             $newSubtotal = $group->sum('subtotal');
             $newBaseSubtotal = $group->every(fn ($row) => is_null($row->base_subtotal))
                 ? null
                 : $group->sum(fn ($row) => (float) $row->base_subtotal);
 
             $this->line(sprintf(
-                '  %s: %s | %d baris (qty %s) -> 1 baris (qty %d)',
+                '  %s: %s | %d baris (qty %s) -> 1 baris (qty %s)',
                 $code,
                 $label,
                 $group->count(),
                 $group->pluck('qty')->implode(' + '),
-                $newQty
+                \App\Support\Qty::format($newQty)
             ));
 
             if ($apply) {

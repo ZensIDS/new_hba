@@ -183,9 +183,9 @@
                         '<td><input type="text" class="form-control input-sm" value="' + escapeHtml(item.product_name || '-') + '" disabled></td>' +
                         '<td><input type="text" class="form-control input-sm" value="' + escapeHtml(batch) + '" disabled></td>' +
                         '<td><input type="text" class="form-control input-sm" value="' + escapeHtml(item.satuan || 'pcs') + '" disabled></td>' +
-                        '<td><input type="number" step="0.01" min="0" class="form-control input-sm stock_fisik" value="' + item.qty + '"></td>' +
-                        '<td><input type="number" class="form-control input-sm stock_dikartu" value="' + item.qty + '" disabled></td>' +
-                        '<td><input type="number" step="0.01" class="form-control input-sm selisih" value="0" disabled></td>' +
+                        '<td><input type="number" step="' + (item.qty_desimal ? '0.001' : '1') + '" min="0" class="form-control input-sm stock_fisik" value="' + item.qty + '"></td>' +
+                        '<td><input type="number" step="0.001" class="form-control input-sm stock_dikartu" value="' + item.qty + '" disabled></td>' +
+                        '<td><input type="number" step="0.001" class="form-control input-sm selisih" value="0" disabled></td>' +
                         '<td><input type="text" class="form-control input-sm keterangan"></td>' +
                         '</tr>';
                 }).join('');
@@ -245,7 +245,7 @@
                 var row = $(this).closest('tr');
                 var physical = parseFloat($(this).val()) || 0;
                 var system = parseFloat(row.find('.stock_dikartu').val()) || 0;
-                row.find('.selisih').val((physical - system).toFixed(2));
+                row.find('.selisih').val(Math.round((physical - system) * 1000) / 1000);
             });
 
             // Daftar supplier tergantung outlet, jadi ganti outlet mengosongkan supplier.

@@ -24,7 +24,7 @@
                             <tr>
                                 <td>{{ $item->type === 'return' ? 'Diretur' : 'Pengganti' }}</td>
                                 <td>{{ $item->product?->code }} - {{ $item->product?->name }}</td>
-                                <td>{{ $item->qty }}</td>
+                                <td>@qty($item->qty)</td>
                                 <td>@currency($item->unit_price)</td>
                                 <td>@currency($item->subtotal)</td>
                             </tr>

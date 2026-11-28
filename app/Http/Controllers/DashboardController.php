@@ -100,15 +100,13 @@ class DashboardController extends Controller
             ->get()
             ->map(function ($product) use ($activeAdjustments) {
                 $adj          = $activeAdjustments->get($product->id)?->first();
-                $effectiveMin = $adj
-                    ? (int) ceil($product->min_stock * (1 + $adj->adjustment_percentage / 100))
-                    : (int) $product->min_stock;
-                $currentStock = (int) ($product->stocks_sum_qty ?? 0);
+                $effectiveMin = \App\Models\Product::applyMinAdjustment($product->min_stock, $adj?->adjustment_percentage);
+                $currentStock = \App\Support\Qty::normalize($product->stocks_sum_qty ?? 0);
 
                 $product->effective_min         = $effectiveMin;
                 $product->current_stock         = $currentStock;
                 $product->adjustment_percentage = $adj?->adjustment_percentage ?? 0;
-                $product->deficit               = max(0, $effectiveMin - $currentStock);
+                $product->deficit               = max(0, \App\Support\Qty::normalize($effectiveMin - $currentStock));
 
                 return $product;
             })

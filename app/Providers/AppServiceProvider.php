@@ -68,18 +68,16 @@ class AppServiceProvider extends ServiceProvider
                     ->withSum('stocks as stock_qty', 'qty') // stok fisik gudang = SUM(stocks.qty)
                     ->get()
                     ->map(function ($product) use ($activeAdjs) {
-                        $current = (int) ($product->stock_qty ?? 0);
+                        $current = \App\Support\Qty::normalize($product->stock_qty ?? 0);
                         $adj = $activeAdjs->get($product->id);
-                        $product->effective_min_qty = $adj
-                            ? (int) ceil($product->min_stock * (1 + $adj->adjustment_percentage / 100))
-                            : (int) $product->min_stock;
+                        $product->effective_min_qty = \App\Models\Product::applyMinAdjustment($product->min_stock, $adj?->adjustment_percentage);
                         $product->stock_qty = $current;
 
                         return $product;
                     });
 
                 $lowStockProducts = $lowStockCandidates
-                    ->filter(fn ($product) => $product->stock_qty <= $product->effective_min_qty)
+                    ->filter(fn ($product) => \App\Support\Qty::lte($product->stock_qty, $product->effective_min_qty))
                     ->sortBy('name')
                     ->values();
 

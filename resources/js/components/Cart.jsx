@@ -7,6 +7,15 @@ import CartTable from "./CartTable";
 import Gallery from "./Gallery";
 import { parseIdNumber } from "../utils";
 
+// Qty desimal (kg, liter, dst.): +/- naik 0,25 untuk produk desimal, 1 untuk produk biasa.
+const roundQty = (value) => Math.round(Number(value || 0) * 1000) / 1000;
+const stepFor = (item) => Number(item?.qty_step || (item?.qty_desimal ? 0.25 : 1));
+const parseQtyInput = (value, allowDecimal) => {
+    const number = roundQty(Number.parseFloat(String(value).replace(",", ".")));
+    if (!Number.isFinite(number) || number <= 0) return null;
+    return allowDecimal ? number : (Number.isInteger(number) ? number : Math.round(number));
+};
+
 const ProductSearchModal = ({ open, inputRef, search, onSearch, products, productsLoading, onAddProduct, onClose }) => {
     useEffect(() => {
         if (open) window.setTimeout(() => inputRef.current?.focus(), 0);
@@ -525,11 +534,14 @@ const Cart = () => {
             }
             if (!typing && event.key === "+" && selectedCartProductId) {
                 const item = cart.find((value) => value.id === selectedCartProductId);
-                if (item) updateCart(item.id, Number(item.pivot.qty) + 1);
+                if (item) updateCart(item.id, roundQty(Number(item.pivot.qty) + stepFor(item)));
             }
             if (!typing && event.key === "-" && selectedCartProductId) {
                 const item = cart.find((value) => value.id === selectedCartProductId);
-                if (item) item.pivot.qty > 1 ? updateCart(item.id, Number(item.pivot.qty) - 1) : deleteCartItem(item.id);
+                if (item) {
+                    const next = roundQty(Number(item.pivot.qty) - stepFor(item));
+                    next >= 0.001 ? updateCart(item.id, next) : deleteCartItem(item.id);
+                }
             }
             if (!typing && event.key === "Delete" && selectedCartProductId) deleteCartItem(selectedCartProductId);
             if (event.key === "Escape") {
@@ -607,16 +619,18 @@ const Cart = () => {
                         appliedPromotionNames={getAppliedPromotionNames()}
                         promotionTableRef={promotionTableRef}
                         handleChangeQty={(productId, value) => {
-                            const qty = Number.parseInt(value, 10);
-                            if (Number.isInteger(qty) && qty >= 1) updateCart(productId, qty);
+                            const item = cart.find((row) => row.id === productId);
+                            const qty = parseQtyInput(value, Boolean(item?.qty_desimal));
+                            if (qty !== null) updateCart(productId, qty);
                         }}
                         handleClickIncrease={(productId) => {
                             const item = cart.find((value) => value.id === productId);
-                            if (item) updateCart(productId, Number(item.pivot.qty) + 1);
+                            if (item) updateCart(productId, roundQty(Number(item.pivot.qty) + stepFor(item)));
                         }}
                         handleClickDecrease={(productId) => {
                             const item = cart.find((value) => value.id === productId);
-                            if (item && Number(item.pivot.qty) > 1) updateCart(productId, Number(item.pivot.qty) - 1);
+                            const next = item ? roundQty(Number(item.pivot.qty) - stepFor(item)) : 0;
+                            if (item && next >= 0.001) updateCart(productId, next);
                             else deleteCartItem(productId);
                         }}
                         handleClickDelete={deleteCartItem}

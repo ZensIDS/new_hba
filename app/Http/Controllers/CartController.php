@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\PriceCalculator;
 use App\Services\PromotionService;
 use App\Support\OutletAccess;
+use App\Support\Qty;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,24 +35,26 @@ class CartController extends Controller
                 ->with('stock')
                 ->orderBy('created_at')
                 ->get();
-            $item->availableStock = $item->ownerStocks()
+            $item->availableStock = Qty::normalize($item->ownerStocks()
                 ->where('owner_id', $outletId)
                 ->where('qty', '>', 0)
                 ->where(function ($expiryQuery) {
                     $expiryQuery->whereNull('expired_at')->orWhereDate('expired_at', '>=', today());
                 })
-                ->sum('qty');
+                ->sum('qty'));
+            // Dipakai kasir: tombol +/- naik 0,25 untuk produk desimal, 1 untuk produk biasa.
+            $item->qty_step = $item->qtyStep();
 
             $rule = OutletPrice::with('outlet')->where('outlet_id', $outletId)
                 ->where('product_id', $item->id)
                 ->currentlyActive()
                 ->first();
-            $remainingQty = max(1, (int) $item->pivot->qty);
+            $remainingQty = max($item->allowsDecimalQty() ? 0.001 : 1.0, Qty::normalize($item->pivot->qty));
             $firstPrice = null;
             // Harga memakai HPP terbaru untuk semua batch; stok tetap berkurang per batch (FIFO).
             $latestHpp = app(\App\Services\LatestHpp::class)->forProduct((int) $outletId, (int) $item->id);
             foreach ($ownerStocks as $ownerStock) {
-                if ($remainingQty <= 0) {
+                if (Qty::lte($remainingQty, 0)) {
                     break;
                 }
                 $price = $calculator->calculateItem(
@@ -59,7 +62,10 @@ class CartController extends Controller
                     $rule,
                     $item
                 );
-                $allocatedQty = min($remainingQty, (int) $ownerStock->qty);
+                $allocatedQty = Qty::normalize(min($remainingQty, (float) $ownerStock->qty));
+                if (Qty::lte($allocatedQty, 0)) {
+                    continue;
+                }
                 $firstPrice ??= $price;
                 $allocations[] = [
                     'cart_index' => $cartIndex,
@@ -67,10 +73,10 @@ class CartController extends Controller
                     'ownerStock' => $ownerStock,
                     'qty' => $allocatedQty,
                     'price' => $price,
-                    'base_line_total' => (int) ($price['price'] * $allocatedQty),
-                    'line_total' => (int) ($price['price'] * $allocatedQty),
+                    'base_line_total' => Qty::money($allocatedQty, $price['price']),
+                    'line_total' => Qty::money($allocatedQty, $price['price']),
                 ];
-                $remainingQty -= $allocatedQty;
+                $remainingQty = Qty::normalize($remainingQty - $allocatedQty);
             }
         }
 
@@ -87,7 +93,11 @@ class CartController extends Controller
 
             $item->cashierPrice = $firstPrice;
             $item->cashier_base_subtotal = $baseSubtotal;
-            $item->cashier_unit_price = $calculator->money($baseSubtotal / max(1, (int) $item->pivot->qty));
+            $cartQty = Qty::normalize($item->pivot->qty);
+            // Harga satuan = subtotal dasar / qty (qty bisa 0,5 kg, jadi tidak boleh dibatasi minimal 1).
+            $item->cashier_unit_price = $calculator->money($baseSubtotal / max(Qty::EPSILON, $cartQty));
+            // pivot dibaca MySQL sebagai teks ("1.250"); kirim sebagai angka ke JS.
+            $item->pivot->qty = $cartQty;
             $item->cashier_subtotal = $cashierSubtotal;
             $item->cashier_promotion_discount = $promotionDiscount;
             $promotionDetails = $itemAllocations
@@ -131,21 +141,32 @@ class CartController extends Controller
 
                 $stockQty = $this->availableOutletStock($outletId, $product->id);
                 $rows = $this->cartRows($user, $outletId, $product->id);
-                $currentQty = (int) $rows->sum('qty');
+                $currentQty = Qty::normalize($rows->sum(fn ($row) => (float) $row->qty));
+                // Scan barcode menambah 1 satuan (1 kg untuk produk desimal, 1 pcs untuk produk biasa).
+                $scanQty = 1.0;
 
                 if ($rows->isNotEmpty()) {
-                    if ($stockQty <= $currentQty) {
-                        return 'Stok outlet tersedia hanya: ' . $stockQty;
+                    // Produk desimal: tambah sisa stok bila kurang dari 1 (mis. sisa 0,5 kg).
+                    $addQty = $product->allowsDecimalQty()
+                        ? Qty::normalize(min($scanQty, $stockQty - $currentQty))
+                        : $scanQty;
+                    if (Qty::lte($addQty, 0) || ! Qty::gte($stockQty, $currentQty + $addQty)) {
+                        return 'Stok outlet tersedia hanya: ' . Qty::format($stockQty);
                     }
-                    $this->mergeCartRows($rows, $currentQty + 1);
+                    $this->mergeCartRows($rows, Qty::normalize($currentQty + $addQty));
 
                     return null;
                 }
 
-                if ($stockQty < 1) {
+                if ($stockQty <= 0) {
                     return 'Produk tidak memiliki stok di outlet ini.';
                 }
-                $this->insertCartRow($user, $outletId, $product->id, 1);
+                // Stok kurang dari 1 (mis. sisa 0,5 kg): masukkan sisa stoknya, bukan menolak.
+                $firstQty = $product->allowsDecimalQty() ? min($scanQty, $stockQty) : $scanQty;
+                if (! $product->allowsDecimalQty() && $stockQty < 1) {
+                    return 'Produk tidak memiliki stok di outlet ini.';
+                }
+                $this->insertCartRow($user, $outletId, $product->id, Qty::normalize($firstQty));
 
                 return null;
             });
@@ -167,24 +188,32 @@ class CartController extends Controller
         try {
             $request->validate([
                 'product_id' => 'required|exists:products,id',
-                'qty' => 'required|integer|min:1',
                 'outlet_id' => 'required|integer|exists:outlets,id',
             ]);
             $outletId = OutletAccess::id($request);
             $product = Product::findOrFail($request->product_id);
             $user = $request->user();
 
-            $stockQty = $this->availableOutletStock($outletId, $product->id);
-            if ($stockQty < $request->qty) {
-                return response(['message' => 'Stok outlet tersedia hanya: ' . $stockQty], 400);
+            // Qty boleh koma/titik; produk non-desimal harus bulat, produk desimal maks. 3 angka di belakang koma.
+            $request->validate([
+                'qty' => ['required', Qty::rule($product->allowsDecimalQty())],
+            ]);
+            $qty = Qty::normalize(Qty::parse($request->qty));
+            if (Qty::lte($qty, 0)) {
+                return response(['message' => 'Qty minimal 0,001.'], 422);
             }
 
-            DB::transaction(function () use ($user, $outletId, $product, $request) {
+            $stockQty = $this->availableOutletStock($outletId, $product->id);
+            if (! Qty::gte($stockQty, $qty)) {
+                return response(['message' => 'Stok outlet tersedia hanya: ' . Qty::format($stockQty)], 400);
+            }
+
+            DB::transaction(function () use ($user, $outletId, $product, $qty) {
                 $this->lockUserCart($user);
                 $rows = $this->cartRows($user, $outletId, $product->id);
                 if ($rows->isNotEmpty()) {
                     // Sekaligus merapikan baris ganda lama (bila ada) menjadi satu baris.
-                    $this->mergeCartRows($rows, (int) $request->qty);
+                    $this->mergeCartRows($rows, $qty);
                 }
             });
 
@@ -217,7 +246,7 @@ class CartController extends Controller
         $request->validate([
             'cart' => 'required|array',
             'cart.*.id' => 'required|exists:products,id',
-            'cart.*.pivot.qty' => 'required|integer|min:1',
+            'cart.*.pivot.qty' => 'required|numeric|min:0.001',
             'cart.*.pivot.owner_stock_id' => 'nullable|exists:owner_stocks,id',
             'outlet_id' => 'required|integer|exists:outlets,id',
             'customer_id' => 'nullable',
@@ -228,8 +257,12 @@ class CartController extends Controller
         foreach ($request->cart as $item) {
             $product = Product::findOrFail($item['id']);
             $ownerStockId = $item['pivot']['owner_stock_id'] ?? null;
+            $wishlistQty = Qty::normalize(Qty::parse($item['pivot']['qty']));
+            if (! $product->allowsDecimalQty() && ! Qty::isWhole($wishlistQty)) {
+                return response(['message' => "Qty {$product->name} harus bilangan bulat."], 422);
+            }
             $request->user()->wishlist()->attach($product->id, [
-                'qty' => $item['pivot']['qty'],
+                'qty' => $product->allowsDecimalQty() ? $wishlistQty : (float) round($wishlistQty),
                 'outlet_id' => $outletId,
                 'customer_id' => $request->customer_id,
                 'name' => $request->name,
@@ -277,9 +310,9 @@ class CartController extends Controller
                 $rows = $this->cartRows($user, $outletId, $item->id);
                 if ($rows->isNotEmpty()) {
                     // Produk sudah ada di keranjang: gabungkan qty, jangan buat baris baru.
-                    $this->mergeCartRows($rows, (int) $rows->sum('qty') + (int) $item->pivot->qty);
+                    $this->mergeCartRows($rows, Qty::normalize($rows->sum(fn ($row) => (float) $row->qty) + (float) $item->pivot->qty));
                 } else {
-                    $this->insertCartRow($user, $outletId, $item->id, (int) $item->pivot->qty, $item->pivot->owner_stock_id);
+                    $this->insertCartRow($user, $outletId, $item->id, Qty::normalize($item->pivot->qty), $item->pivot->owner_stock_id);
                 }
             });
         }
@@ -328,7 +361,7 @@ class CartController extends Controller
     /**
      * Pertahankan baris pertama dengan qty baru, hapus baris duplikat lainnya.
      */
-    private function mergeCartRows($rows, int $qty): void
+    private function mergeCartRows($rows, float $qty): void
     {
         $keep = $rows->first();
         DB::table('user_cart')->where('id', $keep->id)->update(['qty' => $qty, 'updated_at' => now()]);
@@ -338,7 +371,7 @@ class CartController extends Controller
         }
     }
 
-    private function insertCartRow($user, $outletId, int $productId, int $qty, $ownerStockId = null): void
+    private function insertCartRow($user, $outletId, int $productId, float $qty, $ownerStockId = null): void
     {
         DB::table('user_cart')->insert([
             'user_id' => $user->getKey(),
@@ -351,14 +384,14 @@ class CartController extends Controller
         ]);
     }
 
-    private function availableOutletStock($outletId, int $productId): int
+    private function availableOutletStock($outletId, int $productId): float
     {
-        return (int) OwnerStock::where('owner_id', $outletId)
+        return Qty::normalize(OwnerStock::where('owner_id', $outletId)
             ->where('product_id', $productId)
             ->where('qty', '>', 0)
             ->where(function ($expiryQuery) {
                 $expiryQuery->whereNull('expired_at')->orWhereDate('expired_at', '>=', today());
             })
-            ->sum('qty');
+            ->sum('qty'));
     }
 }

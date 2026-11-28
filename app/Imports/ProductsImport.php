@@ -196,7 +196,7 @@ class ProductsImport
                     'warna' => $row['warna'],
                     'ukuran' => $row['ukuran'],
                     'satuan' => $row['satuan'],
-                    'min_stock' => $this->normalizeInteger($row['min_stock'], 0),
+                    'min_stock' => \App\Support\Qty::parse($row['min_stock'] ?? null) ?? 0,
                     'lokasi' => $row['lokasi'],
                     'harga_beli' => $this->normalizeInteger($row['harga_beli'], 0),
                     'desc' => $row['deskripsi'],

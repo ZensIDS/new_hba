@@ -118,7 +118,7 @@ class Penjualan extends Model
                 }
 
                 $merged = clone $group->first();
-                $merged->qty = (int) $group->sum('qty');
+                $merged->qty = \App\Support\Qty::normalize($group->sum('qty'));
                 $merged->subtotal = $group->sum(fn ($item) => (float) ($item->subtotal ?? ((float) $item->qty * (float) $item->price)));
                 $merged->base_subtotal = $group->every(fn ($item) => is_null($item->base_subtotal))
                     ? null

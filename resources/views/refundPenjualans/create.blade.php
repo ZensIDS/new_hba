@@ -208,6 +208,15 @@
             const state = { sale: null, returns: [], replacements: [] };
 
             const money = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
+            // Qty desimal: bulatkan 3 angka di belakang koma; tampil format Indonesia (1,25).
+            const r3 = (value) => Math.round(Number(value || 0) * 1000) / 1000;
+            const fmtQty = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(Number(value || 0));
+            const lineMoney = (price, qty) => Math.round(Number(price || 0) * Number(qty || 0));
+            const readQty = (raw, allowDecimal) => {
+                const number = r3(Number.parseFloat(String(raw).replace(',', '.')));
+                if (!Number.isFinite(number) || number <= 0) return allowDecimal ? 0.001 : 1;
+                return allowDecimal ? number : Math.max(1, Math.round(number));
+            };
             const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
             const outletId = () => outlet?.value || '';
             const showError = (message) => { formError.textContent = message; formError.style.display = ''; };
@@ -221,23 +230,23 @@
             };
 
             const totals = () => ({
-                returned: state.returns.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0),
-                replacement: state.replacements.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0),
+                returned: state.returns.reduce((sum, item) => sum + lineMoney(item.price, item.qty), 0),
+                replacement: state.replacements.reduce((sum, item) => sum + lineMoney(item.price, item.qty), 0),
             });
 
             const render = () => {
                 returnRows.innerHTML = state.returns.length ? state.returns.map((item, index) => `
                     <tr><td><strong>${esc(item.code)}</strong> — ${esc(item.name)}${item.item_id ? '<br><small class="text-info">Terhubung ke nota</small>' : ''}</td>
                     <td class="text-center">
-                        <input type="number" class="form-control input-sm return-qty" data-index="${index}" min="1"${item.available_qty ? ` max="${item.available_qty}"` : ''} value="${item.qty}" style="width:80px; margin:auto;">
-                        ${item.available_qty ? `<small class="text-muted">maks ${item.available_qty}</small>` : ''}
+                        <input type="number" class="form-control input-sm return-qty" data-index="${index}" min="${item.qty_desimal ? '0.001' : '1'}" step="${item.qty_desimal ? '0.001' : '1'}"${item.available_qty ? ` max="${item.available_qty}"` : ''} value="${item.qty}" style="width:90px; margin:auto;">
+                        ${item.available_qty ? `<small class="text-muted">maks ${fmtQty(item.available_qty)}</small>` : ''}
                     </td>
-                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(item.price * item.qty)}</td>
+                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(lineMoney(item.price, item.qty))}</td>
                     <td class="text-center"><button type="button" class="btn btn-xs btn-danger remove-return" data-index="${index}"><i class="fa fa-trash"></i></button></td></tr>`).join('')
                     : '<tr><td colspan="5" class="text-center text-muted empty-row">Belum ada barang retur. Scan barcode untuk mulai.</td></tr>';
                 replacementRows.innerHTML = state.replacements.length ? state.replacements.map((item, index) => `
-                    <tr><td><strong>${esc(item.code)}</strong> — ${esc(item.name)}</td><td class="text-center"><input type="number" class="form-control input-sm replacement-qty" data-index="${index}" min="1" value="${item.qty}" style="width:80px; margin:auto;"></td>
-                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(item.price * item.qty)}</td>
+                    <tr><td><strong>${esc(item.code)}</strong> — ${esc(item.name)}</td><td class="text-center"><input type="number" class="form-control input-sm replacement-qty" data-index="${index}" min="${item.qty_desimal ? '0.001' : '1'}" step="${item.qty_desimal ? '0.001' : '1'}" value="${item.qty}" style="width:90px; margin:auto;"></td>
+                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(lineMoney(item.price, item.qty))}</td>
                     <td class="text-center"><button type="button" class="btn btn-xs btn-danger remove-replacement" data-index="${index}"><i class="fa fa-trash"></i></button></td></tr>`).join('')
                     : '<tr><td colspan="5" class="text-center text-muted empty-row">Scan barang retur terlebih dahulu.</td></tr>';
 
@@ -272,13 +281,13 @@
                     if (state.sale && !invoiceItem) throw new Error('Produk ini tidak ada pada nota yang dipilih.');
                     if (invoiceItem) {
                         const current = state.returns.find((item) => Number(item.item_id) === Number(invoiceItem.id));
-                        const nextQty = Number(current?.qty || 0) + 1;
-                        if (nextQty > Number(invoiceItem.available_qty)) throw new Error(`Sisa retur ${invoiceItem.name} hanya ${invoiceItem.available_qty}.`);
+                        const nextQty = r3(Number(current?.qty || 0) + 1);
+                        if (nextQty > Number(invoiceItem.available_qty) + 0.0005) throw new Error(`Sisa retur ${invoiceItem.name} hanya ${fmtQty(invoiceItem.available_qty)}.`);
                         if (current) current.qty = nextQty;
-                        else state.returns.push({ product_id: invoiceItem.product_id, item_id: invoiceItem.id, owner_stock_id: invoiceItem.owner_stock_id, name: invoiceItem.name, code: invoiceItem.code || product.code, price: invoiceItem.price, qty: 1, available_qty: invoiceItem.available_qty });
+                        else state.returns.push({ product_id: invoiceItem.product_id, item_id: invoiceItem.id, owner_stock_id: invoiceItem.owner_stock_id, name: invoiceItem.name, code: invoiceItem.code || product.code, price: invoiceItem.price, qty: 1, available_qty: invoiceItem.available_qty, qty_desimal: Boolean(invoiceItem.qty_desimal) });
                     } else {
                         const current = state.returns.find((item) => Number(item.product_id) === Number(product.product_id));
-                        if (current) current.qty += 1;
+                        if (current) current.qty = r3(current.qty + 1);
                         else state.returns.push({ ...product, qty: 1 });
                     }
                     returnInput.value = ''; clearError(); render(); returnInput.focus();
@@ -289,7 +298,7 @@
                 if (!state.returns.length) return showError('Scan barang yang dikembalikan terlebih dahulu.');
                 fetchProduct(barcode, 'replacement').then((product) => {
                     const current = state.replacements.find((item) => Number(item.product_id) === Number(product.product_id));
-                    if (current) current.qty += 1;
+                    if (current) current.qty = r3(current.qty + 1);
                     else state.replacements.push({ ...product, qty: 1 });
                     replacementInput.value = ''; clearError(); render(); replacementInput.focus();
                 }).catch((error) => showError(error.message));
@@ -321,7 +330,7 @@
                 if (!event.target.matches('.return-qty')) return;
                 const item = state.returns[Number(event.target.dataset.index)];
                 if (!item) return;
-                const requested = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
+                const requested = readQty(event.target.value, Boolean(item.qty_desimal));
                 item.qty = item.available_qty ? Math.min(requested, Number(item.available_qty)) : requested;
                 render();
             });
@@ -329,7 +338,7 @@
                 if (!event.target.matches('.replacement-qty')) return;
                 const item = state.replacements[Number(event.target.dataset.index)];
                 if (!item) return;
-                item.qty = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
+                item.qty = readQty(event.target.value, Boolean(item.qty_desimal));
                 render();
             });
 

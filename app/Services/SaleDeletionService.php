@@ -7,6 +7,7 @@ use App\Models\OwnerStock;
 use App\Models\Penjualan;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\Qty;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -52,7 +53,7 @@ class SaleDeletionService
         });
     }
 
-    /** @return array<int, array{owner_stock_id:int, product_id:int, qty:int}> */
+    /** @return array<int, array{owner_stock_id:int, product_id:int, qty:float}> */
     private function restoreStock(Penjualan $sale, ?User $by): array
     {
         // Sumber kebenaran = ledger toko: yang keluar dikurangi yang sudah pernah dikembalikan
@@ -64,7 +65,7 @@ class SaleDeletionService
             ->selectRaw('owner_stock_id, product_id, SUM(qty_out) - SUM(qty_in) AS net')
             ->groupBy('owner_stock_id', 'product_id')
             ->get()
-            ->map(fn ($r) => ['owner_stock_id' => (int) $r->owner_stock_id, 'product_id' => (int) $r->product_id, 'qty' => (int) $r->net]);
+            ->map(fn ($r) => ['owner_stock_id' => (int) $r->owner_stock_id, 'product_id' => (int) $r->product_id, 'qty' => Qty::normalize($r->net)]);
 
         // Nota lama tanpa movement: pakai item nota.
         if ($rows->isEmpty()) {
@@ -72,12 +73,12 @@ class SaleDeletionService
                 ->whereNotNull('owner_stock_id')
                 ->get()
                 ->groupBy('owner_stock_id')
-                ->map(fn ($g, $id) => ['owner_stock_id' => (int) $id, 'product_id' => (int) $g->first()->product_id, 'qty' => (int) $g->sum('qty')])
+                ->map(fn ($g, $id) => ['owner_stock_id' => (int) $id, 'product_id' => (int) $g->first()->product_id, 'qty' => Qty::normalize($g->sum('qty'))])
                 ->values();
         }
 
         $done = [];
-        foreach ($rows->where('qty', '>', 0) as $row) {
+        foreach ($rows->filter(fn ($row) => ! Qty::lte($row['qty'], 0)) as $row) {
             $ownerStock = OwnerStock::withTrashed()->find($row['owner_stock_id']);
             if (! $ownerStock || $ownerStock->trashed()) {
                 throw new RuntimeException("Batch stok outlet #{$row['owner_stock_id']} sudah tidak ada, stok tidak bisa dikembalikan.");

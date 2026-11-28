@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Qty;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\LogOptions;
@@ -43,16 +44,16 @@ class Stock extends Model
 
     public function reserve($qty)
     {
-        if ($this->qty_available < $qty) {
+        if (! Qty::gte($this->qty_available, $qty)) {
             throw new \Exception('Insufficient available stock');
         }
-        $this->qty_reserved += $qty;
+        $this->qty_reserved = Qty::normalize($this->qty_reserved + $qty);
         $this->save();
     }
 
     public function unreserve($qty)
     {
-        $this->qty_reserved -= $qty;
+        $this->qty_reserved = Qty::normalize($this->qty_reserved - $qty);
         if ($this->qty_reserved < 0) {
             $this->qty_reserved = 0;
         }
@@ -61,14 +62,14 @@ class Stock extends Model
 
     public function allocate($qty)
     {
-        if ($this->qty < $qty) {
+        if (! Qty::gte($this->qty, $qty)) {
             // Mengambil nama produk dari relasi (sesuaikan 'product' dengan nama relasi di model Anda)
             $productName = $this->product ? $this->product->name : 'Produk Tidak Diketahui';
 
-            throw new \Exception("Stok untuk produk [{$productName}] tidak mencukupi. Stok di sistem: {$this->qty}, Kebutuhan transaksi: {$qty}");
+            throw new \Exception("Stok untuk produk [{$productName}] tidak mencukupi. Stok di sistem: " . Qty::format($this->qty) . ", Kebutuhan transaksi: " . Qty::format($qty));
         }
-        $this->qty -= $qty;
-        $this->qty_reserved = max(0, $this->qty_reserved - $qty);
+        $this->qty = Qty::normalize($this->qty - $qty);
+        $this->qty_reserved = max(0, Qty::normalize($this->qty_reserved - $qty));
         $this->save();
     }
 

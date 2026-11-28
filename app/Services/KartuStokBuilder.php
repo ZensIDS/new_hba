@@ -9,6 +9,7 @@ use App\Models\RefundPembelianItem;
 use App\Models\Stock;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
+use App\Support\Qty;
 
 /**
  * Satu-satunya tempat kartu stok per produk dihitung. Dipakai oleh halaman Kartu Stok
@@ -47,14 +48,14 @@ class KartuStokBuilder
             $stockMovements = $movementsByStock[$stock->id] ?? collect();
             $keteranganMap  = $this->buildKeteranganMap($stockMovements, $stock);
 
-            $runningStock = 0;
+            $runningStock = 0.0;
             $currentPrice = $stock->harga_beli;
 
             foreach ($stockMovements as $movement) {
                 $stokAwal  = $runningStock;
-                $masuk     = $movement->qty_in ?? 0;
-                $keluar    = $movement->qty_out ?? 0;
-                $stokAkhir = $stokAwal + $masuk - $keluar;
+                $masuk     = Qty::normalize($movement->qty_in ?? 0);
+                $keluar    = Qty::normalize($movement->qty_out ?? 0);
+                $stokAkhir = Qty::normalize($stokAwal + $masuk - $keluar);
 
                 $allTransactions->push([
                     'sort_key'   => $movement->created_at->format('Y-m-d H:i:s') . '-' . str_pad($movement->id, 10, '0', STR_PAD_LEFT),
@@ -72,7 +73,7 @@ class KartuStokBuilder
                 $runningStock = $stokAkhir;
             }
 
-            $qtyFisik = (int) $stock->qty;
+            $qtyFisik = Qty::normalize($stock->qty);
 
             $breakdown->push([
                 'stock_id'     => $stock->id,
@@ -80,9 +81,9 @@ class KartuStokBuilder
                 'supplier'     => $stock->pembelian?->supplier?->name ?? '-',
                 'status'       => $stock->status,
                 'qty'          => $qtyFisik,                    // stok fisik (stocks.qty)
-                'qty_reserved' => (int) $stock->qty_reserved,   // sudah termasuk di qty
-                'saldo_kartu'  => (int) $runningStock,          // hasil jumlah Masuk - Keluar di log
-                'selisih'      => $qtyFisik - (int) $runningStock,
+                'qty_reserved' => Qty::normalize($stock->qty_reserved),   // sudah termasuk di qty
+                'saldo_kartu'  => Qty::normalize($runningStock),          // hasil jumlah Masuk - Keluar di log
+                'selisih'      => Qty::normalize($qtyFisik - $runningStock),
             ]);
         }
 
@@ -90,14 +91,14 @@ class KartuStokBuilder
         // (tidak dibuang), dan selisihnya ikut terlihat di ringkasan.
         if ($unassigned->isNotEmpty()) {
             $keteranganMap = $this->buildKeteranganMap($unassigned, null);
-            $runningStock  = 0;
+            $runningStock  = 0.0;
             $currentPrice  = $product->harga_beli;
 
             foreach ($unassigned as $movement) {
                 $stokAwal  = $runningStock;
-                $masuk     = $movement->qty_in ?? 0;
-                $keluar    = $movement->qty_out ?? 0;
-                $stokAkhir = $stokAwal + $masuk - $keluar;
+                $masuk     = Qty::normalize($movement->qty_in ?? 0);
+                $keluar    = Qty::normalize($movement->qty_out ?? 0);
+                $stokAkhir = Qty::normalize($stokAwal + $masuk - $keluar);
 
                 $allTransactions->push([
                     'sort_key'   => $movement->created_at->format('Y-m-d H:i:s') . '-' . str_pad($movement->id, 10, '0', STR_PAD_LEFT),
@@ -122,16 +123,16 @@ class KartuStokBuilder
                 'status'       => null,
                 'qty'          => 0,
                 'qty_reserved' => 0,
-                'saldo_kartu'  => (int) $runningStock,
-                'selisih'      => 0 - (int) $runningStock,
+                'saldo_kartu'  => Qty::normalize($runningStock),
+                'selisih'      => Qty::normalize(0 - $runningStock),
             ]);
         }
 
-        $totalQty      = (int) $stocks->sum('qty');
-        $totalReserved = (int) $stocks->sum('qty_reserved');
-        $totalSaldo    = (int) $breakdown->sum('saldo_kartu');
+        $totalQty      = Qty::normalize($stocks->sum('qty'));
+        $totalReserved = Qty::normalize($stocks->sum('qty_reserved'));
+        $totalSaldo    = Qty::normalize($breakdown->sum('saldo_kartu'));
         // Nilai persediaan = SUM(stok fisik x harga beli) semua batch (bukan cuma baris terakhir kartu)
-        $totalNilai    = (float) $stocks->sum(fn ($s) => (int) $s->qty * (float) $s->harga_beli);
+        $totalNilai    = (float) $stocks->sum(fn ($s) => (float) $s->qty * (float) $s->harga_beli);
 
         $suppliersDisplay = $breakdown
             ->pluck('supplier')
@@ -164,7 +165,7 @@ class KartuStokBuilder
                 'total_qty'         => $totalQty,
                 'total_reserved'    => $totalReserved,
                 'total_saldo_kartu' => $totalSaldo,
-                'total_selisih'     => $totalQty - $totalSaldo,
+                'total_selisih'     => Qty::normalize($totalQty - $totalSaldo),
                 'total_nilai'       => $totalNilai,
                 'breakdown'         => $breakdown->values(),
             ],

@@ -37,13 +37,13 @@
                             <td>{{ $refund->penjualan?->code ?? 'Retur tanpa nota' }}</td>
                                 <td>
                                     @foreach ($refund->items->where('type', 'return') as $item)
-                                        {{ $item->product?->name ?? '-' }} × {{ $item->qty }}<br>
+                                        {{ $item->product?->name ?? '-' }} × @qty($item->qty)<br>
                                     @endforeach
                                     <small class="text-muted">@currency($refund->returned_total)</small>
                                 </td>
                                 <td>
                                     @foreach ($refund->items->where('type', 'replacement') as $item)
-                                        {{ $item->product?->name ?? '-' }} × {{ $item->qty }}<br>
+                                        {{ $item->product?->name ?? '-' }} × @qty($item->qty)<br>
                                     @endforeach
                                     <small class="text-muted">@currency($refund->replacement_total)</small>
                                 </td>

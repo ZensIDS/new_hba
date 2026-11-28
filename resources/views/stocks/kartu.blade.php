@@ -124,15 +124,21 @@
 
 @section('page-script')
     <script>
+        function fmtQty(n) {
+            n = Math.round((parseFloat(n) || 0) * 1000) / 1000;
+            return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+        }
+
         function konversiDisplay(qty, konversiQty, satuanBesar, satuan) {
             satuan = satuan || 'PCS';
-            qty = parseInt(qty) || 0;
+            qty = Math.round((parseFloat(qty) || 0) * 1000) / 1000;
             if (!konversiQty || !satuanBesar) return null;
-            var boxes = Math.floor(qty / konversiQty);
-            var rem = qty % konversiQty;
+            var boxes = Math.floor((qty + 0.0005) / konversiQty);
+            var rem = Math.round((qty - boxes * konversiQty) * 1000) / 1000;
+            if (rem < 0.0005) rem = 0;
             if (rem === 0) return boxes + ' ' + satuanBesar;
-            if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + rem + ' ' + satuan;
-            return qty + ' ' + satuan;
+            if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + fmtQty(rem) + ' ' + satuan;
+            return fmtQty(qty) + ' ' + satuan;
         }
 
         function formatRupiah(amount) {
@@ -240,7 +246,7 @@
                 //TODO fix, use the Product's konversiDisplay instead
                 function fmtQty(qty) {
                     var k = konversiDisplay(qty, meta.konversi_qty, meta.satuan_besar, meta.satuan);
-                    return qty + (k ? ' <span class="label label-info">' + k + '</span>' : '');
+                    return fmtQty(qty) + (k ? ' <span class="label label-info">' + k + '</span>' : '');
                 }
 
                 transactions.forEach((item, index) => {
@@ -282,9 +288,9 @@
                 $foot.empty();
 
                 function selisihCell(val) {
-                    const cls = val === 0 ? '' : 'text-danger';
+                    const cls = Math.abs(val) < 0.0005 ? '' : 'text-danger';
                     const sign = val > 0 ? '+' : '';
-                    return '<td class="text-right ' + cls + '"><strong>' + sign + val + '</strong></td>';
+                    return '<td class="text-right ' + cls + '"><strong>' + sign + fmtQty(val) + '</strong></td>';
                 }
 
                 if (!summary.breakdown || summary.breakdown.length === 0) {
@@ -321,7 +327,7 @@
             function fmtQtyStandalone(qty, meta) {
                 meta = meta || {};
                 const k = konversiDisplay(qty, meta.konversi_qty, meta.satuan_besar, meta.satuan);
-                return qty + (k ? ' <span class="label label-info">' + k + '</span>' : '');
+                return fmtQty(qty) + (k ? ' <span class="label label-info">' + k + '</span>' : '');
             }
         });
     </script>

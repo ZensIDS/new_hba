@@ -242,10 +242,8 @@ class ProductController extends Controller
                 $adj = $activeAdjustments->get($p->id)?->first();
                 $p->active_from   = $adj?->active_from;
                 $p->active_until  = $adj?->active_until;
-                $p->current_stock = (int) ($p->stocks_sum_qty ?? 0);
-                $p->effective_min = $adj
-                    ? (int) ceil($p->min_stock * (1 + $adj->adjustment_percentage / 100))
-                    : (int) $p->min_stock;
+                $p->current_stock = \App\Support\Qty::normalize($p->stocks_sum_qty ?? 0);
+                $p->effective_min = \App\Models\Product::applyMinAdjustment($p->min_stock, $adj?->adjustment_percentage);
 
                 return $p;
             });

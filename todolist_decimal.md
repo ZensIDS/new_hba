@@ -118,28 +118,81 @@ rupiah), `Qty::forProduct()`; `Product::konversiDisplay()` kini mendukung pecaha
 Belum disentuh (sengaja, masuk tahap lain): `Product::getEffectiveMinStockAttribute()` yang masih
 mengembalikan `int` (D5), tampilan PO `pembelian/show`, PDF faktur/laporan (G), `calculateHPP` (D3).
 
-## Tahap D: Stok, batch, dan HPP
+## Tahap D: Stok, batch, dan HPP (SELESAI sebagian, file sudah dikirim, menunggu dites)
 
-- [ ] D1. StockController, adjustment, dan opname (stok fisik 12,35 kg).
-- [ ] D2. FIFO / pemotongan batch (`CashierSaleService`, `OutletStockService`) dengan aritmetika
-      desimal; jangan membandingkan pecahan dengan `==` (pakai toleransi 0,0005 atau bcmath).
-- [ ] D3. Perhitungan HPP (`LatestHpp`) dan kartu stok (`KartuStokBuilder`, `OwnerKartuStokBuilder`).
-- [ ] D4. Pilih batch manual di SO (`so-manual-batch`).
-- [ ] D5. Set Stock (scan barcode) dan stok minimum.
+- [x] D1. `StockController` (daftar stok, riwayat, data & simpan opname, template opname) dan
+      `OwnerStockController` (daftar, kartu, data & simpan opname toko) tidak lagi memakai `(int)`:
+      qty memakai `Qty::normalize`. Simpan opname gudang: produk non-desimal ditolak kalau stok fisik
+      pecahan, produk desimal maksimal 3 angka di belakang koma, baris stok dikunci (`lockForUpdate`).
+      Opname toko: validasi yang sama di `saveOpname`. Tampilan: `stocks/index|kartu|opname` dan
+      `owner-stocks/index|kartu|opname` memakai format Indonesia (1,25), `step` input 0.001 untuk
+      produk desimal dan 1 untuk produk biasa, selisih dibulatkan 3 desimal (bukan `toFixed(2)`).
+- [x] D2. `OutletStockService` (receive/issue/restore/adjust): parameter `int $qty` diganti `float`
+      (sebelumnya 1,25 terpotong jadi 1), semua perbandingan pakai `Qty::gte/lte/eq`.
+      `CashierSaleService.checkout` (hanya bagian FIFO/potong batch): qty keranjang tidak lagi
+      di-`(int)`, produk non-desimal ditolak kalau pecahan, subtotal dan diskon baris `Qty::money`,
+      harga satuan tidak lagi dibagi `max(1, qty)` (salah untuk qty 0,5). `Stock::reserve/unreserve/allocate`
+      memakai toleransi.
+- [x] D3. `KartuStokBuilder` dan `OwnerKartuStokBuilder`: saldo, selisih, total, dan nilai persediaan
+      memakai desimal. `Product::getTotalStockAttribute` tidak lagi `(int)` (sebelumnya stok 8,75 terbaca 8),
+      `Product::calculateHPP` dan `updateStockValue` memakai qty desimal. Perhitungan harga jual dari
+      `LatestHpp` tidak perlu diubah (hanya membaca HPP batch).
+- [x] D4. Pilih batch manual di opname ("Tambah Baris" pilih stok): `step` mengikuti produk
+      (`data-desimal`). Catatan: nama `so-manual-batch` tidak ditemukan di zip ini; kalau yang dimaksud
+      fitur lain (mis. pilih batch di request order / picking), akan ikut Tahap F1.
+- [x] D5a. Stok minimum boleh pecahan: `ProductRequest` (numeric + aturan per produk), form produk
+      create/edit (koma atau titik), `ProductsImport` dan `ProductsMinStockImport`,
+      `Product::effective_min_stock` (float) dan `Product::applyMinAdjustment()` (dibulatkan ke atas
+      3 desimal), `AppServiceProvider` (notifikasi hampir habis), `ProductController`,
+      `DashboardController`, tampilan `products/index`, `dashboard/_gudang`, `layouts/master`.
+- [ ] D5b. Set Stock (scan barcode): file/route Set Stock tidak ada di zip ini (tidak ada kata
+      "set stock"/"barcode scan" di `routes/web.php` maupun controller). Mohon kirim file Set Stock
+      (controller + view) kalau mau ikut dikerjakan.
+- [ ] D5c. Sisa stok minimum yang masih `(int)`: `OutletLaporanService` (laporan Minimal Stock outlet),
+      `LaporanController`/`StockExport`/`LaporanPergerakanExport`/PDF `laporan-stok` (ikut Tahap G3/G4).
+      `products.konversi_qty` masih dibulatkan 2 desimal dan input form tetap bilangan bulat.
 
-## Tahap E: Kasir dan penjualan
+Yang BELUM disentuh di Tahap D (sengaja): `CashierSaleService` bagian promo/voucher (E3), `CartController`
+(E1), `SaleDeletionService` (E4), `RequestOrderController`/`DeliveryOrderController` (F1).
 
-- [ ] E1. Cart kasir (`CartController`, `CartUserController`): input qty desimal, tombol +/-
-      untuk produk desimal naik/turun 0,25 per klik (sudah disetujui).
-- [ ] E2. `CashierSaleService.checkout`: potong stok, hitung subtotal, rafaksi/promo per qty desimal.
-- [ ] E3. Promo & voucher yang berbasis qty (`PromotionService`, bonus, kuota).
-- [ ] E4. Refund penjualan dan hapus penjualan (`SaleDeletionService`) mengembalikan stok desimal.
-- [ ] E5. Gabung item di `displayItems()` memakai qty desimal.
+## Tahap E: Kasir dan penjualan (SELESAI sebagian, file sudah dikirim, menunggu dites)
+
+- [x] E1. Cart kasir. Backend `CartController`: qty keranjang float (`changeQty` menerima koma/titik,
+      produk non-desimal ditolak kalau pecahan), scan barcode menambah 1 satuan (produk desimal dengan stok
+      kurang dari 1 memasukkan sisa stoknya), alokasi batch + subtotal `Qty::money`, harga satuan tidak lagi
+      dibagi `max(1, qty)`, pivot qty dikirim sebagai angka, `qty_step` (0,25 / 1) dikirim ke JS, Wishlist
+      (`addToWishlist`, `moveToCart`) ikut desimal. Frontend `Cart.jsx` (+/-, tombol keyboard + dan - naik
+      0,25 untuk produk desimal, 1 untuk produk biasa; hapus item kalau hasil < 0,001) dan `CartTableBody.jsx`
+      (input qty produk desimal berupa teks, dikirim saat Enter/blur, menerima "1,25").
+      Perlu `npm run build` setelah file JSX diganti.
+- [x] E2. `CashierSaleService.checkout` sudah desimal sejak D2 (diperiksa ulang, tidak ada perubahan).
+- [x] E3. `PromotionService`: flash sale (kuota, batas per transaksi, diskon per baris `Qty::money`) dan
+      bundle (`required_qty` pecahan, tidak lagi `ceil`/`max(1, ...)`, jumlah paket tetap bulat), `used_qty`
+      bertambah desimal, qty bonus float. `PromotionRequest` + `promotions/form|index`: max qty, kuota, dan qty
+      bonus boleh pecahan (koma diterima).
+- [ ] E3b. Campaign (`CampaignRequest`, `CampaignController`) masih `integer` untuk max_qty, quota_qty, qty
+      bonus; `VoucherController:347` (qty bonus) dan `PriceCheckerController:247` (sisa kuota promo) masih
+      `(int)`. Belum disentuh karena beda modul; kerjakan bersama G5 atau minta ditambahkan di E.
+- [x] E4. `SaleDeletionService` (stok dikembalikan per batch tidak lagi terpotong: 1,25 sebelumnya jadi 1) dan
+      `RefundPenjualanController` (invoices, products, stocks, store: validasi numeric, produk non-desimal
+      ditolak kalau pecahan, sisa retur dihitung desimal, alokasi barang pengganti per batch desimal, subtotal
+      `Qty::money`). View `refundPenjualans/create` (input qty step 0,001 untuk produk desimal, format 1,25,
+      subtotal per baris dibulatkan), `show`, `index`.
+- [x] E5. `Penjualan::displayItems()` menjumlah qty desimal; `MergeDuplicatePenjualanItems` (artisan) juga.
+
+Catatan E: `RefundController` (retur customer lama) tidak punya route aktif di `routes/web.php`; masih ada
+`(int)` di dalamnya, dibiarkan. Kalau ternyata masih dipakai, kabari. `CartUserController` (keranjang
+marketplace, library Darryldecode) ikut Tahap G5.
 
 ## Tahap F: Gudang dan distribusi
 
 - [ ] F1. Request order, picking list, delivery order (qty diminta, disetujui, dikirim, diterima).
-- [ ] F2. Pembelian outlet (`OutletPurchase*`) dan owner stock.
+      Hasil pengecekan (masih `(int)` / validasi `integer`): `RequestOrderController` (qty, qty_approved,
+      stock_assignments, qty_to_pick, total_available, pick_available), `PickingListController`
+      (qty_picked), `DeliveryOrderController` (qty_sample, qty_sent, qty_returned, stok kembali),
+      `Stock::sum('qty')` di `DashboardController:118`.
+- [ ] F2. Pembelian outlet (`OutletPurchaseController`: `items.*.qty integer`, `(int) $item['qty']`) dan
+      owner stock (`BackfillOwnerStockLedger` memakai `(int)`).
 
 ## Tahap G: Tampilan, cetak, dan laporan
 
@@ -162,7 +215,7 @@ mengembalikan `int` (D5), tampilan PO `pembelian/show`, PDF faktur/laporan (G), 
 ## Status
 
 - Keputusan desain: disetujui.
-- Tahap A: selesai. Tahap B: file selesai dibuat (belum dijalankan; lihat peringatan). Tahap C: selesai (file dikirim, menunggu dites). Tahap D sampai H: belum dikerjakan.
+- Tahap A: selesai. Tahap B: file selesai dibuat (belum dijalankan; lihat peringatan). Tahap C: selesai (file dikirim, menunggu dites). Tahap D: D1-D4 dan D5a selesai (file dikirim, menunggu dites); D5b (Set Stock, file belum ada di zip) dan D5c belum. Tahap E: E1-E5 selesai (file dikirim, menunggu dites; E3b campaign/voucher/price checker belum). Tahap F sampai H: belum dikerjakan.
 - Setelah Tahap A, jalankan `php artisan migrate`; tampilan dan perilaku aplikasi belum berubah
   (qty masih bulat di semua alur sampai Tahap B-G).
 

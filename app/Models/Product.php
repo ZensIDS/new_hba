@@ -153,22 +153,23 @@ class Product extends Model
     // Total stok fisik gudang (SUM qty semua batch/SKU)
     public function getTotalStockAttribute()
     {
-        return (int) $this->stocks()->sum('qty');
+        return \App\Support\Qty::normalize($this->stocks()->sum('qty'));
     }
 
     public function calculateHPP($newQty, $newPrice)
     {
-        $currentQty = $this->total_stock - $newQty; // stock BEFORE this batch
-        $currentValue = $currentQty * $this->harga_beli;
-        $newValue = $newQty * $newPrice;
+        $newQty = \App\Support\Qty::normalize($newQty);
         $totalQty = $this->total_stock; // already includes newQty (stock already saved)
+        $currentQty = \App\Support\Qty::normalize($totalQty - $newQty); // stock BEFORE this batch
+        $currentValue = $currentQty * (float) $this->harga_beli;
+        $newValue = $newQty * (float) $newPrice;
 
         return $totalQty > 0 ? ($currentValue + $newValue) / $totalQty : $newPrice;
     }
 
     public function updateStockValue()
     {
-        $this->stock_value = $this->total_stock * $this->harga_beli;
+        $this->stock_value = \App\Support\Qty::money($this->total_stock, $this->harga_beli);
         $this->save();
     }
 
@@ -219,7 +220,7 @@ class Product extends Model
      * Returns min_stock raised by the active adjustment percentage, if any.
      * Falls back to bare min_stock when no active adjustment exists.
      */
-    public function getEffectiveMinStockAttribute(): int
+    public function getEffectiveMinStockAttribute(): float
     {
         $adjustment = ProductMinimumAdjustment::where('product_id', $this->id)
             ->activeOn()
@@ -227,11 +228,22 @@ class Product extends Model
             ->orderByDesc('id')
             ->first();
 
-        if (! $adjustment) {
-            return (int) $this->min_stock;
+        return self::applyMinAdjustment($this->min_stock, $adjustment?->adjustment_percentage);
+    }
+
+    /**
+     * Stok minimum setelah dinaikkan persentase penyesuaian. Dibulatkan KE ATAS pada 3 desimal
+     * (min 2,5 kg x 110% = 2,75; min 10 pcs x 110% = 11). Tanpa penyesuaian: nilai apa adanya.
+     */
+    public static function applyMinAdjustment($minStock, $percentage = null): float
+    {
+        $min = \App\Support\Qty::normalize($minStock);
+
+        if ($percentage === null) {
+            return $min;
         }
 
-        return (int) ceil($this->min_stock * (1 + $adjustment->adjustment_percentage / 100));
+        return \App\Support\Qty::normalize(ceil(round($min * (1 + (float) $percentage / 100), 6) * 1000) / 1000);
     }
 
     public function getKonversiStringAttribute(): string

@@ -223,25 +223,25 @@
                                         <td>{{ $value->name }}</td>
                                         <td>{{ $value->category?->name }}</td>
                                         @php
-                                            $ownerQty = (int) ($value->owner_stock_qty ?? 0);
-                                            $reservedQty = (int) ($value->reserved_stock_qty ?? 0);
-                                            $stockQty = (int) ($value->stock_qty ?? 0); // stok fisik gudang = SUM(stocks.qty)
-                                            $pembelianQty = (int) ($value->approved_stock_pembelians_qty ?? 0);
+                                            $ownerQty = \App\Support\Qty::normalize($value->owner_stock_qty ?? 0);
+                                            $reservedQty = \App\Support\Qty::normalize($value->reserved_stock_qty ?? 0);
+                                            $stockQty = \App\Support\Qty::normalize($value->stock_qty ?? 0); // stok fisik gudang = SUM(stocks.qty)
+                                            $pembelianQty = \App\Support\Qty::normalize($value->approved_stock_pembelians_qty ?? 0);
                                         @endphp
 
                                         <td>
-                                            {{ $ownerQty }} {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $ownerQty > 0 ? $value->konversiDisplay($ownerQty) : '-' }}</span>
+                                            @qty($ownerQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $ownerQty > 0 ? $value->konversiDisplay($ownerQty) : '-' }}</span>
                                         </td>
                                         <td>
-                                            {{ $reservedQty }} {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $reservedQty > 0 ? $value->konversiDisplay($reservedQty) : '-' }}</span>
+                                            @qty($reservedQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $reservedQty > 0 ? $value->konversiDisplay($reservedQty) : '-' }}</span>
                                         </td>
                                         <td>
-                                            {{ $stockQty }} {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $stockQty > 0 ? $value->konversiDisplay($stockQty) : '-' }}</span>
+                                            @qty($stockQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $stockQty > 0 ? $value->konversiDisplay($stockQty) : '-' }}</span>
                                         </td>
                                         <td>
-                                            {{ $pembelianQty }} {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $pembelianQty > 0 ? $value->konversiDisplay($pembelianQty) : '-' }}</span>
+                                            @qty($pembelianQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $pembelianQty > 0 ? $value->konversiDisplay($pembelianQty) : '-' }}</span>
                                         </td>
-                                        <td>{{ $value->min_stock }}</td>
+                                        <td>@qty($value->min_stock)</td>
                                         <td>{{ $value->satuan ?? '-' }}</td>
                                         <td>{{ $value->satuan_besar ?? '-' }}</td>
                                         <td>{{ $value->konversi_string }}</td>
@@ -254,8 +254,8 @@
                                         </td>
                                         {{-- <td>@currency($value->harga_jual)</td> --}}
                                         <td>
-                                            @if ($value->min_stock > 0 && $stockQty <= $value->effective_min_stock)
-                                            habis, stock tinggal {{ $stockQty }}
+                                            @if ($value->min_stock > 0 && \App\Support\Qty::lte($stockQty, $value->effective_min_stock))
+                                            habis, stock tinggal @qty($stockQty)
                                             @else
                                             aman
                                             @endif
@@ -368,12 +368,12 @@
                                     </td>
                                     <td>{{ $p->code }}</td>
                                     <td>{{ $p->name }}</td>
-                                    <td class="text-center">{{ $p->current_stock }}</td>
-                                    <td class="text-center">{{ $p->min_stock }}</td>
+                                    <td class="text-center">@qty($p->current_stock)</td>
+                                    <td class="text-center">@qty($p->min_stock)</td>
                                     <td class="text-center">
-                                        {{ $p->effective_min }}
+                                        @qty($p->effective_min)
                                         @if($p->effective_min > $p->min_stock)
-                                            <span class="label label-info">+{{ $p->effective_min - $p->min_stock }}</span>
+                                            <span class="label label-info">+@qty($p->effective_min - $p->min_stock)</span>
                                         @endif
                                     </td>
                                     <td>

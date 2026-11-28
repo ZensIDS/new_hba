@@ -1,5 +1,31 @@
-import React, { forwardRef, useImperativeHandle, useRef } from "react";
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { formatRupiah } from "../utils";
+
+// Input qty untuk produk desimal (1,25 kg): teks bebas selama mengetik, dikirim saat Enter/blur,
+// supaya ketikan "0," atau "1." tidak langsung ditimpa data dari server.
+const DecimalQtyInput = ({ value, onCommit, style }) => {
+    const [text, setText] = useState(String(value ?? ""));
+    useEffect(() => { setText(String(value ?? "")); }, [value]);
+
+    const commit = () => {
+        if (text.trim() !== "" && Number.parseFloat(text.replace(",", ".")) !== Number(value)) onCommit(text);
+        else setText(String(value ?? ""));
+    };
+
+    return (
+        <input
+            type="text"
+            inputMode="decimal"
+            className="form-control form-control-sm qty text-center"
+            style={style}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); } }}
+        />
+    );
+};
+
 const CartTableBody = forwardRef(({
     cart,
     handleChangeQty,
@@ -72,16 +98,24 @@ const CartTableBody = forwardRef(({
                         <span>{c.name}</span>
                     </td>
                     <td>
-                        <input
-                            type="number"
-                            className="form-control form-control-sm qty text-center"
-                            min="1"
-                            style={{ maxWidth: "90px", minWidth: "78px", height: "40px", fontSize: "18px", fontWeight: 600 }}
-                            value={c.pivot.qty}
-                            onChange={(event) =>
-                                handleChangeQty(c.id, event.target.value)
-                            }
-                        />
+                        {c.qty_desimal ? (
+                            <DecimalQtyInput
+                                value={c.pivot.qty}
+                                onCommit={(text) => handleChangeQty(c.id, text)}
+                                style={{ maxWidth: "90px", minWidth: "78px", height: "40px", fontSize: "18px", fontWeight: 600 }}
+                            />
+                        ) : (
+                            <input
+                                type="number"
+                                className="form-control form-control-sm qty text-center"
+                                min="1"
+                                style={{ maxWidth: "90px", minWidth: "78px", height: "40px", fontSize: "18px", fontWeight: 600 }}
+                                value={c.pivot.qty}
+                                onChange={(event) =>
+                                    handleChangeQty(c.id, event.target.value)
+                                }
+                            />
+                        )}
                     </td>
                     <td>{formatRupiah(c.cashier_unit_price ?? c.harga_jual)}</td>
                     <td>
@@ -111,7 +145,7 @@ const CartTableBody = forwardRef(({
                         </button>
                     </td>
                     <td className="text-right">
-                        {formatRupiah(c.cashier_subtotal ?? (c.harga_jual * c.pivot.qty))}
+                        {formatRupiah(c.cashier_subtotal ?? Math.round(c.harga_jual * c.pivot.qty))}
                     </td>
                 </tr>
             ))}
