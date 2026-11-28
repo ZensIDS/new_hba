@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Nota {{ $penjualan->code }}</title>
+    <title>Nota {{ $invoiceNumber ?? $penjualan->code }}</title>
     <script>
         // Simpan pilihan kertas per-perangkat (sama dengan halaman struk 58 / 80 / faktur).
         (function () {
@@ -146,8 +146,10 @@
         .foot { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 7mm; page-break-inside: avoid; }
         .pay { flex: 1 1 auto; font-size: 11pt; line-height: 1.75; }
         .pay .t { font-weight: bold; }
-        .pay .bank { margin-top: 1mm; }
-        .pay .bank + .bank { margin-top: 3mm; }
+        .pay table.bank { border-collapse: collapse; margin-top: 1mm; }
+        .pay table.bank td { border: none; padding: 0; vertical-align: top; }
+        .pay table.bank td.k { width: 14mm; }
+        .pay table.bank td.s { width: 4mm; }
         .pay b { font-weight: bold; }
         .sign { flex: 0 0 68mm; text-align: center; font-weight: bold; font-size: 11pt; }
         .sign .place { text-align: left; }
@@ -184,13 +186,13 @@
     {{-- Header --}}
     <div class="head">
         <div class="head-left">
-            <img class="logo" src="{{ asset('img/logo.png') }}" alt="{{ $outletName }}" onerror="this.style.display='none'">
+            <img class="logo" src="{{ asset($penjualan->outlet?->logo ?: 'img/logo.png') }}" alt="{{ $outletName }}" onerror="this.onerror=null; this.src='{{ asset('img/logo.png') }}';">
         </div>
         <div class="head-right">
             <div class="doc-title">NOTA/INVOICE</div>
             <div class="nomor">
                 <div class="lbl">Nomor :</div>
-                <div class="val">{{ $penjualan->code }}</div>
+                <div class="val">{{ $invoiceNumber ?? $penjualan->code }}</div>
             </div>
         </div>
     </div>
@@ -198,18 +200,15 @@
     <div class="head-sub">
         <div class="outlet-info">
             <div>{{ $outletName }}</div>
-            <div class="small">CV Kirana Artha Persada</div>
             @if ($penjualan->outlet?->alamat)<div class="small">{{ $penjualan->outlet->alamat }}</div>@endif
             @if ($penjualan->outlet?->desc)<div class="small">{{ $penjualan->outlet->desc }}</div>@endif
         </div>
         <table class="dates">
             <tr>
                 <th>Tanggal Invoice</th>
-                <th>Kasir</th>
             </tr>
             <tr>
                 <td class="dark">{{ $tanggal?->format('d/m/Y') }}</td>
-                <td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td>
             </tr>
         </table>
     </div>
@@ -278,10 +277,7 @@
     <div class="summary">
         <div class="note-col">
             <div class="note-bar">Note:</div>
-            <div class="note-box">
-                Jumlah Item : {{ $itemCount }}
-                <div>Pembayaran : {{ $penjualan->paymentMethod?->name ?? $penjualan->payment_method_name ?? 'Tunai' }}@if ($penjualan->payment_reference) (Ref. {{ $penjualan->payment_reference }})@endif</div>
-            </div>
+            <div class="note-box"></div>
         </div>
         <div class="total-col">
             <table>
@@ -304,24 +300,16 @@
     {{-- Pembayaran & tanda tangan --}}
     <div class="foot">
         <div class="pay">
-            @if ($banks->isNotEmpty())
-                <div class="t">Pembayaran Rekening hanya melalui Transfer ke:</div>
-                @foreach ($banks as $bank)
-                    <div class="bank">
-                        <div>Nama &nbsp;: {{ $bank->name_rek }}</div>
-                        <div>Bank &nbsp;&nbsp;: {{ $bank->name }}</div>
-                        <div>No &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {{ $bank->no_rek }}</div>
-                    </div>
-                @endforeach
-            @endif
+            <div class="t">Pembayaran Rekening hanya melalui Transfer ke:</div>
+            <table class="bank">
+                <tr><td class="k">Nama</td><td class="s">:</td><td>Koperasi Konsumen Harapan Baru Abadi</td></tr>
+                <tr><td class="k">Bank</td><td class="s">:</td><td>BNI</td></tr>
+                <tr><td class="k">No</td><td class="s">:</td><td>2033502736</td></tr>
+            </table>
         </div>
         <div class="sign">
             <div class="place">Pacitan, &nbsp;{{ $tanggal?->translatedFormat('d M Y') }}</div>
-            <div class="box">
-                {{-- Opsional: taruh file stempel & tanda tangan di public/img/stempel.png dan public/img/ttd.png --}}
-                <img class="stamp" src="{{ asset('img/stempel.png') }}" alt="" onerror="this.style.display='none'">
-                <img class="ttd" src="{{ asset('img/ttd.png') }}" alt="" onerror="this.style.display='none'">
-            </div>
+            <div class="box"></div>{{-- ruang kosong untuk tanda tangan & stempel basah --}}
             <div class="name">Hormat Kami</div>
         </div>
     </div>

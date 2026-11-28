@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Struk {{ $penjualan->code }}</title>
+    <title>Struk {{ $invoiceNumber ?? $penjualan->code }}</title>
     <script>
         // Ingat pilihan kertas per-perangkat, jadi cetak otomatis dari kasir & Re-Print
         // selalu langsung memakai ukuran terakhir (58 / 80 / faktur) tanpa harus klik lagi.
@@ -112,7 +112,7 @@
 
 <body>
     <div class="center">
-        <img class="store-logo" src="{{ asset('img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}">
+        <img class="store-logo" src="{{ asset($penjualan->outlet?->logo ?: 'img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}" onerror="this.onerror=null; this.src='{{ asset('img/logo.png') }}';">
         <div class="store-name">{{ $penjualan->outlet?->name ?? 'LUWES' }}</div>
         @if ($penjualan->outlet?->alamat)<div class="small">{{ $penjualan->outlet->alamat }}</div>@endif
         @if ($penjualan->outlet?->desc)<div class="small">{{ $penjualan->outlet->desc }}</div>@endif
@@ -121,7 +121,7 @@
     <hr>
 
     <table class="meta small">
-        <tr><td>No. Struk</td><td>{{ $penjualan->code }}</td></tr>
+        <tr><td>No. Struk</td><td>{{ $invoiceNumber ?? $penjualan->code }}</td></tr>
         <tr><td>Tanggal</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
         <tr><td>Kassa</td><td>{{ $penjualan->kasir?->name ?? '—' }}</td></tr>
         <tr><td>Kasir</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>

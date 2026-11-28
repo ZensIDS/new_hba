@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Faktur {{ $penjualan->code }}</title>
+    <title>Faktur {{ $invoiceNumber ?? $penjualan->code }}</title>
     <script>
         // Simpan pilihan kertas per-perangkat (sama dengan halaman struk 58 / 80).
         (function () {
@@ -129,9 +129,8 @@
 <div class="sheet">
     <div class="row">
         <div class="col-left">
-            <img class="store-logo" src="{{ asset('img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}">
+            <img class="store-logo" src="{{ asset($penjualan->outlet?->logo ?: 'img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}" onerror="this.onerror=null; this.src='{{ asset('img/logo.png') }}';">
             <div class="store-name">{{ $penjualan->outlet?->name ?? 'LUWES' }}</div>
-            <div class="small">CV Kirana Artha Persada</div>
             @if ($penjualan->outlet?->alamat)<div class="small">{{ $penjualan->outlet->alamat }}</div>@endif
             @if ($penjualan->outlet?->desc)<div class="small">{{ $penjualan->outlet->desc }}</div>@endif
             <div class="small">WhatsApp : +62 878-6133-7577</div>
@@ -139,7 +138,7 @@
         <div class="col-right">
             <div class="doc-title">NOTA PENJUALAN</div>
             <table class="meta">
-                <tr><td>No. Faktur</td><td>:</td><td>{{ $penjualan->code }}</td></tr>
+                <tr><td>No. Faktur</td><td>:</td><td>{{ $invoiceNumber ?? $penjualan->code }}</td></tr>
                 <tr><td>Tanggal</td><td>:</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
                 <tr><td>Kasir</td><td>:</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
                 <tr><td>Customer</td><td>:</td><td>{{ $penjualan->customer?->name ?? 'Umum' }}</td></tr>

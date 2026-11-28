@@ -304,10 +304,14 @@ class PenjualanController extends Controller
         // paper=a4     -> nota/invoice A4 (portrait) untuk printer biasa (inkjet/laser)
         $paper = request('paper');
 
+        // Nomor invoice yang sama dipakai di semua ukuran nota (58 / 80 / faktur / A4).
+        $invoiceNumber = $this->invoiceNumberA4($penjualan);
+
         if ($paper === 'a4') {
             return view('penjualan.print-a4', [
                 'penjualan' => $penjualan,
                 'banks' => \App\Models\Bank::orderBy('id')->limit(3)->get(),
+                'invoiceNumber' => $invoiceNumber,
             ]);
         }
 
@@ -315,6 +319,54 @@ class PenjualanController extends Controller
 
         return view($view, [
             'penjualan' => $penjualan,
+            'invoiceNumber' => $invoiceNumber,
+        ]);
+    }
+
+    /**
+     * Nomor invoice untuk nota (semua ukuran): INV/[nama depan outlet]/[singkatan customer]/[bulan romawi]/[tahun]/[urut]
+     * Nomor urut = urutan nota customer tsb dalam bulan yang sama (dihitung dari created_at lalu id).
+     * Dihitung saat cetak (tidak disimpan), jadi kode nota asli ($penjualan->code) tidak berubah.
+     */
+    private function invoiceNumberA4(Penjualan $penjualan): string
+    {
+        $date = $penjualan->created_at ?? now();
+
+        $outletFirst = preg_split('/\s+/', trim((string) ($penjualan->outlet?->name ?? 'LUWES')))[0] ?: 'LUWES';
+        $outletFirst = mb_strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $outletFirst) ?: 'LUWES');
+
+        $customerName = $penjualan->customer?->name ?? 'Umum';
+        $abbr = '';
+        foreach (preg_split('/[^A-Za-z0-9]+/', $customerName, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            // Kata angka (07) atau kata kapital semua (SPPG) dipakai utuh; kata biasa diambil huruf depannya.
+            $isWhole = ctype_digit($word) || (strlen($word) > 1 && $word === strtoupper($word));
+            $abbr .= $isWhole ? $word : mb_strtoupper(mb_substr($word, 0, 1));
+        }
+        $abbr = $abbr !== '' ? $abbr : 'UMUM';
+
+        $query = Penjualan::query()
+            ->whereYear('created_at', $date->year)
+            ->whereMonth('created_at', $date->month)
+            ->where(function ($q) use ($penjualan, $date) {
+                $q->where('created_at', '<', $date)
+                    ->orWhere(function ($q2) use ($penjualan, $date) {
+                        $q2->where('created_at', $date)->where('id', '<=', $penjualan->id);
+                    });
+            });
+
+        $penjualan->customer_id
+            ? $query->where('customer_id', $penjualan->customer_id)
+            : $query->whereNull('customer_id');
+
+        $sequence = max(1, $query->count());
+
+        return implode('/', [
+            'INV',
+            $outletFirst,
+            $abbr,
+            ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$date->month - 1],
+            $date->format('Y'),
+            str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
         ]);
     }
 
