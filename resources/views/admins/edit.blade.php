@@ -85,7 +85,7 @@
                                     </div>
                                 @enderror
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" id="outlet-group">
                                 <label>Outlet</label>
                                 <select class="form-control select2" name="outlet_id" data-placeholder="Pilih Outlet"
                                     style="width: 100%;">
@@ -128,4 +128,24 @@
             </div>
         </div>
     </section>
+
+    <script>
+        // Role pusat (Admin Pusat & Akuntan) mengakses semua outlet -> pilihan outlet disembunyikan.
+        window.addEventListener('load', function () {
+            var PUSAT = ['admin', 'akuntan'];
+            var roleEl = document.querySelector('select[name="role"]');
+            var group = document.getElementById('outlet-group');
+            if (!roleEl || !group) return;
+            function toggle() {
+                var hide = PUSAT.indexOf(roleEl.value) !== -1;
+                group.style.display = hide ? 'none' : '';
+                var out = group.querySelector('select[name="outlet_id"]');
+                if (hide && out) { out.value = ''; if (window.jQuery) window.jQuery(out).trigger('change.select2'); out.disabled = true; }
+                else if (out) { out.disabled = false; }
+            }
+            roleEl.addEventListener('change', toggle);
+            if (window.jQuery) window.jQuery(roleEl).on('change', toggle);
+            toggle();
+        });
+    </script>
 @endsection

@@ -29,7 +29,7 @@ class DashboardController extends Controller
 
         // K8: dashboard penjualan untuk semua role kecuali admin-gudang.
         // K23: staff-outlet & kasir hanya melihat outlet sendiri (dipaksa di server).
-        $showSales  = in_array($user->role, config('roles.sales_dashboard', []), true);
+        $showSales  = $user->canSeeSalesDashboard();
         $showGudang = $user->canAccess('owner', 'admin-gudang');
 
         $salesOptions = [
@@ -214,7 +214,7 @@ class DashboardController extends Controller
     public function salesData(Request $request, DashboardSalesService $service)
     {
         $user = $request->user();
-        abort_unless(in_array($user->role, config('roles.sales_dashboard', []), true), 403, 'Tidak punya akses dashboard penjualan.');
+        abort_unless($user->canSeeSalesDashboard(), 403, 'Tidak punya akses dashboard penjualan.');
 
         $today = now()->startOfDay();
         $start = $this->parseDate($request->input('tanggal_mulai')) ?? $today->copy()->startOfMonth();

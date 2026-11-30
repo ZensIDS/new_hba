@@ -97,6 +97,53 @@ class LatestHpp
     }
 
     /**
+     * HPP terbaru GLOBAL (semua outlet) per produk, dengan prioritas yang sama seperti forProducts():
+     * batch tersedia terbaru -> batch terbaru apa pun -> products.harga_beli.
+     * Dipakai halaman yang tidak memilih outlet (mis. index Product).
+     *
+     * @param  iterable<int|string|null>  $productIds
+     * @return array<int, float> product_id => HPP terbaru
+     */
+    public function forProductsAllOutlets(iterable $productIds): array
+    {
+        $ids = collect($productIds)->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $hargaBeli = Product::whereIn('id', $ids->all())->pluck('harga_beli', 'id');
+
+        $newestPerProduct = fn ($rows) => $rows->groupBy('product_id')->map(fn ($group) => $group->first());
+
+        $available = $newestPerProduct(
+            OwnerStock::whereIn('product_id', $ids->all())
+                ->where('qty', '>', 0)
+                ->where(function ($query) {
+                    $query->whereNull('expired_at')->orWhereDate('expired_at', '>=', today());
+                })
+                ->orderByDesc('created_at')->orderByDesc('id')
+                ->get(['id', 'product_id', 'hpp'])
+        );
+
+        $missing = $ids->reject(fn ($id) => $available->has($id))->values();
+        $anyBatch = $missing->isEmpty()
+            ? collect()
+            : $newestPerProduct(
+                OwnerStock::whereIn('product_id', $missing->all())
+                    ->orderByDesc('created_at')->orderByDesc('id')
+                    ->get(['id', 'product_id', 'hpp'])
+            );
+
+        $result = [];
+        foreach ($ids as $id) {
+            $stock = $available->get($id) ?? $anyBatch->get($id);
+            $result[$id] = (float) ($stock?->hpp ?? $hargaBeli[$id] ?? 0);
+        }
+
+        return $result;
+    }
+
+    /**
      * Untuk relasi ownerStocks yang sudah dimuat (batch tersedia milik satu outlet):
      * pilih batch terbaru tanpa query tambahan.
      */

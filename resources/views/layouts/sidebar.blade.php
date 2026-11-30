@@ -12,7 +12,7 @@
         </div>
 
     @auth
-    @php $role = auth()->user()->role; $me = auth()->user(); $isPusat = $me->isAdmin(); /* Admin Pusat: sidebar versi ringkas */ @endphp
+    @php $role = auth()->user()->role; $me = auth()->user(); $isPusat = $me->isPusatGroup(); /* Admin Pusat: sidebar versi ringkas */ @endphp
     <ul class="sidebar-menu">
 
         {{-- Dashboard --}}

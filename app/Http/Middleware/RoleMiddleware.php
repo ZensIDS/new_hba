@@ -28,6 +28,7 @@ class RoleMiddleware
         $homeRoutes = [
             'customer'     => 'market.index',
             'admin'        => 'dashboard',
+            'akuntan'      => 'dashboard',
             'kasir'        => 'dashboard',
             'admin-gudang' => 'dashboard',
             'staff-outlet' => 'dashboard',

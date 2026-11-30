@@ -184,14 +184,15 @@ class ProductController extends Controller
             // stock_qty (SUM qty), reserved_stock_qty (SUM qty_reserved), owner_stock_qty (SUM owner_stocks.qty)
             // -> sumber angka yang sama dengan menu Stok, Dashboard, dan Laporan
             ->withStockTotals()
-            ->withSum([
-                'stockPembelians as approved_stock_pembelians_qty' => function ($query) {
-                    $query->whereHas('pembelian', fn($pembelian) => $pembelian->where('owner_approval_status', 'approved'));
-                },
-            ], 'qty')
             ->orderBy('code')
             ->paginate(10)
             ->withQueryString();
+
+        // Harga Beli di index = HPP terbaru (batch terbaru semua outlet), sama dengan preview kalkulator harga jual.
+        $latestHpp = app(\App\Services\LatestHpp::class)->forProductsAllOutlets($products->getCollection()->pluck('id'));
+        $products->getCollection()->each(function ($product) use ($latestHpp) {
+            $product->setAttribute('harga_beli_terbaru', $latestHpp[$product->id] ?? (float) $product->harga_beli);
+        });
 
         // Sama seperti tombol lama di dashboard (admin-gudang & superadmin) + admin pusat (= superadmin).
         $canAdjustMinStock = (bool) $request->user()?->canAccess('admin-gudang');
@@ -323,7 +324,8 @@ class ProductController extends Controller
     public function update(ProductRequest $request, Product $product)
     {
         $data = $request->validated();
-        if (($data['status_produk'] ?? 'sudah') !== 'tambahan_diskon') {
+        // Status produk disembunyikan di form: catatan lama jangan terhapus bila status tidak ikut dikirim.
+        if (array_key_exists('status_produk', $data) && $data['status_produk'] !== 'tambahan_diskon') {
             $data['status_produk_note'] = null;
         }
         if ($request->hasFile('pic')) {

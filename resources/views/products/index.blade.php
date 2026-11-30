@@ -198,17 +198,12 @@
                                     {{-- <td>Nama Outlet</td> --}}
                                     <td>Nama</td>
                                     <td>Kategori</td>
-                                    <td>Stock Owner</td>
-                                    <td>Stock Reserverd</td>
-                                    <td>Stock Warehouse</td>
-                                    <td>Stock INBOUND</td>
-                                    <td>Stock Minimum</td>
+                                    <td>Stock</td>
                                     <td>Satuan</td>
                                     <td>Satuan Besar</td>
                                     <td>Konversi</td>
                                     <td>Harga Beli</td>
                                     {{-- <td>Harga Jual</td> --}}
-                                    <td>Notif</td>
                                     {{-- <td>Serialized</td> --}}
                                     <td>Aksi</td>
                                     <td style="display:none;">Lokasi</td>
@@ -224,24 +219,11 @@
                                         <td>{{ $value->category?->name }}</td>
                                         @php
                                             $ownerQty = \App\Support\Qty::normalize($value->owner_stock_qty ?? 0);
-                                            $reservedQty = \App\Support\Qty::normalize($value->reserved_stock_qty ?? 0);
-                                            $stockQty = \App\Support\Qty::normalize($value->stock_qty ?? 0); // stok fisik gudang = SUM(stocks.qty)
-                                            $pembelianQty = \App\Support\Qty::normalize($value->approved_stock_pembelians_qty ?? 0);
                                         @endphp
 
                                         <td>
                                             @qty($ownerQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $ownerQty > 0 ? $value->konversiDisplay($ownerQty) : '-' }}</span>
                                         </td>
-                                        <td>
-                                            @qty($reservedQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $reservedQty > 0 ? $value->konversiDisplay($reservedQty) : '-' }}</span>
-                                        </td>
-                                        <td>
-                                            @qty($stockQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $stockQty > 0 ? $value->konversiDisplay($stockQty) : '-' }}</span>
-                                        </td>
-                                        <td>
-                                            @qty($pembelianQty) {{ $value->satuan ?? '-' }}/<span class="label label-info">{{ $pembelianQty > 0 ? $value->konversiDisplay($pembelianQty) : '-' }}</span>
-                                        </td>
-                                        <td>@qty($value->min_stock)</td>
                                         <td>{{ $value->satuan ?? '-' }}</td>
                                         <td>{{ $value->satuan_besar ?? '-' }}</td>
                                         <td>{{ $value->konversi_string }}</td>
@@ -249,17 +231,10 @@
                                             <button type="button" class="btn btn-xs btn-info btn-price-history"
                                                 data-toggle="modal" data-target="#priceHistoryModal"
                                                 data-id="{{ $value->id }}">
-                                                @currency($value->harga_beli)
+                                                @currency($value->harga_beli_terbaru ?? $value->harga_beli)
                                             </button>
                                         </td>
                                         {{-- <td>@currency($value->harga_jual)</td> --}}
-                                        <td>
-                                            @if ($value->min_stock > 0 && \App\Support\Qty::lte($stockQty, $value->effective_min_stock))
-                                            habis, stock tinggal @qty($stockQty)
-                                            @else
-                                            aman
-                                            @endif
-                                        </td>
                                         {{-- <td>{{ $value->is_serialized ? 'Yes' : 'No' }}</td> --}}
                                         <td>
                                             <a class="btn btn-warning"

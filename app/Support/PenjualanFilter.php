@@ -304,7 +304,7 @@ class PenjualanFilter
         $outlets = OutletAccess::outlets();
 
         $kasirs = User::query()
-            ->whereIn('role', ['kasir', 'staff-outlet', 'owner', 'admin', 'superadmin'])
+            ->whereIn('role', ['kasir', 'staff-outlet', 'owner', 'admin', 'akuntan', 'superadmin'])
             ->when(self::isOutletBound($user), fn ($q) => $q->where('outlet_id', $user->outlet_id))
             ->orderBy('name')
             ->get(['id', 'name']);
