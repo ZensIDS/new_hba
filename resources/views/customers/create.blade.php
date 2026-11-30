@@ -46,6 +46,16 @@
                                     </div>
                                 @enderror
                             </div>
+                            <div class="form-group">
+                                <label for="">Kode Customer <small class="text-muted">(dipakai di nomor invoice)</small></label>
+                                <input type="text" class="form-control" name="kode_customer" value="{{ old('kode_customer') }}"
+                                    placeholder="Contoh: SPPG07" maxlength="20" style="text-transform: uppercase;">
+                                @error('kode_customer')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
                             {{-- <div class="form-group"> --}}
                             {{-- <label for="">Email</label> --}}
                             {{-- <input type="email" class="form-control" name="email" value="{{ old('email') }}" --}}

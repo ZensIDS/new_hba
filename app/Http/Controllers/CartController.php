@@ -22,10 +22,13 @@ class CartController extends Controller
         $cart = $request->user()->cart()
             ->wherePivot('outlet_id', (string) $outletId)
             ->withPivot('qty', 'serial_number', 'stock_id', 'owner_stock_id', 'outlet_id')
+            ->with('category:id,name')
             ->get();
 
         $allocations = [];
         foreach ($cart as $cartIndex => $item) {
+            // Ditampilkan di layar kasir (satuan sudah ada di kolom produk).
+            $item->category_name = $item->category?->name;
             $ownerStocks = $item->ownerStocks()
                 ->where('owner_id', $outletId)
                 ->where('qty', '>', 0)
@@ -322,21 +325,29 @@ class CartController extends Controller
 
     public function destroy(Request $request)
     {
-        $request->validate(['product_id' => 'required|integer|exists:products,id', 'outlet_id' => 'required']);
+        $request->validate(['product_id' => 'required|integer', 'outlet_id' => 'required']);
         $outletId = OutletAccess::id($request);
-        $request->user()->cart()
-            ->wherePivot('outlet_id', (string) $outletId)
-            ->detach($request->product_id);
 
-        return response('success', 204);
+        // Hapus langsung di tabel user_cart (user + outlet + produk), tanpa lewat detach() relasi.
+        $deleted = DB::table('user_cart')
+            ->where('user_id', $request->user()->getKey())
+            ->where('outlet_id', (string) $outletId)
+            ->where('product_id', (int) $request->product_id)
+            ->delete();
+
+        return response()->json(['success' => true, 'deleted' => $deleted]);
     }
 
     public function empty(Request $request)
     {
         $outletId = OutletAccess::id($request);
-        $request->user()->cart()->wherePivot('outlet_id', (string) $outletId)->detach();
 
-        return response('success', 204);
+        $deleted = DB::table('user_cart')
+            ->where('user_id', $request->user()->getKey())
+            ->where('outlet_id', (string) $outletId)
+            ->delete();
+
+        return response()->json(['success' => true, 'deleted' => $deleted]);
     }
 
     /**

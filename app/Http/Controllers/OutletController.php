@@ -60,27 +60,9 @@ class OutletController extends Controller
     {
         $request->merge(['outlet_id' => $outlet->id]);
         OutletAccess::id($request);
-        $cashierSession = CashierSession::with([
-            'drawerEntries' => fn ($query) => $query->latest('recorded_at'),
-            'cashier', 'activeShifts',
-        ])
-            ->where('outlet_id', $outlet->id)
-            ->where('cashier_id', $request->user()->getAuthIdentifier())
-            ->where('status', 'open')
-            ->latest('opened_at')
-            ->first();
-        $lastClosedSession = CashierSession::query()
-            ->where('outlet_id', $outlet->id)
-            ->where('cashier_id', $request->user()->getAuthIdentifier())
-            ->where('status', 'closed')
-            ->latest('closed_at')
-            ->first();
 
         return view('outlets.show', [
             'outlet' => $outlet,
-            'cashierSession' => $cashierSession,
-            'cashierSummary' => $cashierSession?->summary(),
-            'suggestedOpeningCash' => $lastClosedSession?->carry_over_cash ?? 1000000,
         ]);
     }
 

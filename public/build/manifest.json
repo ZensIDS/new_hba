@@ -1,13 +1,6 @@
 {
-  "resources/js/pos.css": {
-    "file": "assets/pos-5d71ff93.css",
-    "src": "resources/js/pos.css"
-  },
   "resources/js/pos.js": {
-    "css": [
-      "assets/pos-5d71ff93.css"
-    ],
-    "file": "assets/pos-adba72aa.js",
+    "file": "assets/pos-f4f9ff3f.js",
     "isEntry": true,
     "src": "resources/js/pos.js"
   },

@@ -121,9 +121,8 @@ class ProductController extends Controller
                 },
             ];
 
-            if (! $compact) {
-                $relations['category'] = 'category:id,name';
-            }
+            // Kategori juga dipakai layar kasir (mode compact).
+            $relations['category'] = fn ($query) => $query->select('categories.id', 'categories.name');
 
             if ($outletId) {
                 // Cashier searches only need stock owned by this outlet. Do not
@@ -164,6 +163,8 @@ class ProductController extends Controller
                     'products.code',
                     'products.harga_beli',
                     'products.harga_jual',
+                    'products.satuan',
+                    'products.category_id',
                     'products.pic',
                     'products.is_serialized',
                     'products.created_at',

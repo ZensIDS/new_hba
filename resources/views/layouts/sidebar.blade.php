@@ -12,7 +12,7 @@
         </div>
 
     @auth
-    @php $role = auth()->user()->role; $me = auth()->user(); @endphp
+    @php $role = auth()->user()->role; $me = auth()->user(); $isPusat = $me->isAdmin(); /* Admin Pusat: sidebar versi ringkas */ @endphp
     <ul class="sidebar-menu">
 
         {{-- Dashboard --}}
@@ -77,8 +77,18 @@
         </li>
         @endif
 
+        {{-- Admin Pusat: Admin & Supplier tampil sendiri-sendiri (tanpa treeview) --}}
+        @if ($isPusat)
+        <li class="{{ request()->is('admin*') ? 'active' : '' }}">
+            <a href="/admin"><i class="fa fa-user-secret"></i><span>Admin</span></a>
+        </li>
+        <li class="{{ request()->is('supplier*') ? 'active' : '' }}">
+            <a href="/supplier"><i class="fa fa-archive"></i><span>Supplier</span></a>
+        </li>
+        @endif
+
         {{-- User (superadmin: Admin+Supplier | admin-gudang: Supplier only) --}}
-        @if ($me->canAccess('admin-gudang'))
+        @if (!$isPusat && $me->canAccess('admin-gudang'))
         <li class="treeview {{ request()->is('admin*') || request()->is('supplier*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-users"></i><span>User</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
@@ -108,8 +118,8 @@
         </li>
         @endif
 
-        {{-- Payment Method (superadmin only) --}}
-        @if ($me->hasFullAccess())
+        {{-- Payment Method (superadmin only; disembunyikan untuk Admin Pusat) --}}
+        @if ($me->hasFullAccess() && !$isPusat)
         <li class="{{ request()->is('payment*') ? 'active' : '' }}">
             <a href="{{ route('payment.index') }}"><i class="fa fa-credit-card"></i><span>Payment Method</span></a>
         </li>
@@ -119,8 +129,18 @@
         <li class="sidebar-divider"><span>GUDANG</span></li>
         @endif
 
+        {{-- Admin Pusat: Kategori & Produk tampil sendiri-sendiri --}}
+        @if ($isPusat)
+        <li class="{{ request()->is('category-product*') ? 'active' : '' }}">
+            <a href="/category-product"><i class="fa fa-tags"></i><span>Kategori</span></a>
+        </li>
+        <li class="{{ request()->is('product*') ? 'active' : '' }}">
+            <a href="/product"><i class="fa fa-archive"></i><span>Produk</span></a>
+        </li>
+        @endif
+
         {{-- Produk (superadmin, admin-gudang) --}}
-        @if ($me->canAccess('admin-gudang'))
+        @if (!$isPusat && $me->canAccess('admin-gudang'))
         <li class="treeview {{ request()->is('category-product*') || request()->is('product*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-archive"></i><span>Produk</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
@@ -134,8 +154,8 @@
         </li>
         @endif
 
-        {{-- Pembelian (superadmin, admin-gudang) --}}
-        @if ($me->canAccess('admin-gudang'))
+        {{-- Pembelian (disembunyikan untuk Admin Pusat) --}}
+        @if (!$isPusat && $me->canAccess('admin-gudang'))
         <li class="treeview {{ request()->is('pembelian*') || request()->is('penerimaan*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-shopping-cart"></i><span>Pembelian</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
@@ -149,8 +169,8 @@
         </li>
         @endif
 
-        {{-- Stok Gudang (superadmin, admin-gudang, owner) --}}
-        @if ($me->canAccess('admin-gudang', 'owner'))
+        {{-- Stok Gudang (disembunyikan untuk Admin Pusat) --}}
+        @if (!$isPusat && $me->canAccess('admin-gudang', 'owner'))
         <li class="treeview {{ request()->is('stock*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-cubes"></i><span>Stok Gudang</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
@@ -169,8 +189,15 @@
 
         <li class="sidebar-divider"><span>TOKO / OUTLET</span></li>
 
+        {{-- Admin Pusat: hanya Belanja Langsung, tanpa treeview --}}
+        @if ($isPusat)
+        <li class="{{ request()->is('outlet-purchases*') ? 'active' : '' }}">
+            <a href="{{ route('outlet-purchases.index') }}"><i class="fa fa-shopping-cart"></i><span>Belanja Langsung</span></a>
+        </li>
+        @endif
+
         {{-- Permintaan Barang --}}
-        @if ($me->canAccess('admin-gudang', 'owner', 'staff-outlet'))
+        @if (!$isPusat && $me->canAccess('admin-gudang', 'owner', 'staff-outlet'))
         @php
             $permintaanActive = request()->is('request-orders*') || request()->is('picking-lists*')
                 || request()->is('delivery-orders*') || request()->is('outlet-purchases*');
@@ -200,8 +227,21 @@
         </li>
         @endif
 
+        {{-- Admin Pusat: Stock Toko, Kartu & Opname tampil sendiri-sendiri --}}
+        @if ($isPusat)
+        <li class="{{ request()->routeIs('owner-stocks.index') ? 'active' : '' }}">
+            <a href="{{ route('owner-stocks.index') }}"><i class="fa fa-cubes"></i><span>Stock Toko</span></a>
+        </li>
+        <li class="{{ request()->routeIs('owner-stocks.kartu') ? 'active' : '' }}">
+            <a href="{{ route('owner-stocks.kartu') }}"><i class="fa fa-cube"></i><span>Kartu Stock Toko</span></a>
+        </li>
+        <li class="{{ request()->routeIs('owner-stock-opname') ? 'active' : '' }}">
+            <a href="{{ route('owner-stock-opname') }}"><i class="fa fa-cube"></i><span>Opname Toko</span></a>
+        </li>
+        @endif
+
         {{-- Stok Toko (superadmin, admin-gudang, owner, staff-outlet, kasir) --}}
-        @if ($me->canAccess('admin-gudang', 'owner', 'staff-outlet', 'kasir'))
+        @if (!$isPusat && $me->canAccess('admin-gudang', 'owner', 'staff-outlet', 'kasir'))
         <li class="treeview {{ request()->is('owner-stock*') || request()->is('owner-stocks*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-cubes"></i><span>Stok Toko</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
@@ -218,7 +258,14 @@
         </li>
         @endif
 
-        @if ($me->canAccess('admin-gudang', 'owner'))
+        {{-- Admin Pusat: Master Harga Jual tampil sendiri, Voucher disembunyikan --}}
+        @if ($isPusat)
+        <li class="{{ request()->is('outlet-prices*') ? 'active' : '' }}">
+            <a href="{{ route('outlet-prices.index') }}"><i class="fa fa-money"></i><span>Master Harga Jual</span></a>
+        </li>
+        @endif
+
+        @if (!$isPusat && $me->canAccess('admin-gudang', 'owner'))
         <li class="treeview {{ request()->is('outlet-prices*') || request()->is('voucher*') || request()->is('promotion*') || request()->is('campaign*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-tags"></i><span>Voucher &amp; Harga</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">

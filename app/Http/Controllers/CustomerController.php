@@ -110,6 +110,7 @@ class CustomerController extends Controller
     protected function storeFromForm(CustomerRequest $request)
     {
         $data = $request->validated();
+        $data['kode_customer'] = filled($data['kode_customer'] ?? null) ? strtoupper(trim($data['kode_customer'])) : null;
         $data['password'] = Hash::make($data['no_telp']);
 
         User::create($data);
@@ -160,11 +161,13 @@ class CustomerController extends Controller
             'username' => 'nullable',
             'alamat' => 'required',
             'no_telp' => 'required',
+            'kode_customer' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9\-]+$/'],
             // 'email' => 'required|email|unique:users,email,'.$customer->id,
             'password' => 'same:confirm-password',
         ]);
 
         $data = $request->all();
+        $data['kode_customer'] = filled($data['kode_customer'] ?? null) ? strtoupper(trim($data['kode_customer'])) : null;
         if (! empty($data['password'])) {
             $data['password'] = Hash::make($data['password']);
         } else {

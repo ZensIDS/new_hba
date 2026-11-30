@@ -26,6 +26,7 @@
                                     <td>Nama</td>
                                     <td>Alamat</td>
                                     <td>No Telp</td>
+                                    <td>Kode</td>
                                     <td class="text-right">Jumlah Transaksi</td>
                                     <td class="text-right">Total Transaksi</td>
                                     <td>Aksi</td>
@@ -48,6 +49,7 @@
                                     </td>
                                     <td>{{ $value->alamat }}</td>
                                     <td>{{ $value->no_telp }}</td>
+                                    <td>{{ $value->kode_customer }}</td>
                                     <td class="text-right" data-order="{{ $jumlah }}">{{ number_format($jumlah, 0, ',', '.') }}</td>
                                     <td class="text-right" data-order="{{ $total }}">@currency($total)</td>
                                     <td>

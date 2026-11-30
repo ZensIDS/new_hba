@@ -5,224 +5,21 @@
 @section('body_class', 'sidebar-collapse pos-mode')
 
 @section('container')
-    @php($summary = $cashierSummary ?? [])
-    @php($activeShift = $cashierSession?->activeShifts?->first())
     <section class="content">
         <div class="pos-header">
-            <div>
-                <strong>{{ $outlet->name }}</strong>
-                @if ($cashierSession)
-                    <span class="label label-success pos-open-label"><i class="fa fa-unlock"></i> Kasir terbuka</span>
-                @else
-                    <span class="label label-default pos-open-label"><i class="fa fa-lock"></i> Kasir belum dibuka</span>
-                @endif
-                @if ($cashierSession)
-                    <div class="pos-cash-summary">
-                        <span>Kassa <b>{{ $cashierSession->cashier?->name ?? '—' }}</b></span>
-                        <span>Nama kasir <b>{{ $activeShift?->name ?? '—' }}</b></span>
-                        <span>Saldo awal <b>Rp {{ number_format($summary['opening_cash'] ?? 0, 0, ',', '.') }}</b></span>
-                        <span>Penjualan tunai <b>Rp {{ number_format($summary['cash_sales'] ?? 0, 0, ',', '.') }}</b></span>
-                        <span>BON <b class="text-danger">Rp {{ number_format($summary['cash_out'] ?? 0, 0, ',', '.') }}</b></span>
-                        <span>Kas berjalan <b>Rp {{ number_format($summary['expected_cash'] ?? 0, 0, ',', '.') }}</b></span>
-                    </div>
-                @endif
-            </div>
+            <div><strong>{{ $outlet->name }}</strong></div>
             <div class="pos-header-actions">
-                {{-- <span class="pos-shortcuts">F2 Cari · F3 Scan · F8 Voucher · F10 Process</span> --}}
                 <a class="btn btn-xs btn-warning" href="{{ route('refundPenjualan.create', ['outlet_id' => $outlet->id]) }}">
                     <i class="fa fa-exchange"></i> Retur barang
                 </a>
-                @if ($cashierSession)
-                    <button type="button" class="btn btn-xs btn-warning" data-toggle="modal" data-target="#changeShiftModal">
-                        <i class="fa fa-refresh"></i> Ganti shift
-                    </button>
-                    <a class="btn btn-xs btn-info" href="{{ route('cashier.history', ['outlet_id' => $outlet->id]) }}" target="_blank">
-                        <i class="fa fa-history"></i> History
-                    </a>
-                    <a class="btn btn-xs btn-info" href="{{ route('penjualan.index', ['outlet_id' => $outlet->id]) }}" target="_blank">
-                        <i class="fa fa-file-text"></i> Daftar Penjualan
-                    </a>
-                    <button type="button" class="btn btn-xs btn-danger" data-toggle="modal" data-target="#closeCashierModal">
-                        <i class="fa fa-lock"></i> Tutup kasir
-                    </button>
-                @endif
+                <a class="btn btn-xs btn-info" href="{{ route('penjualan.index', ['outlet_id' => $outlet->id]) }}">
+                    <i class="fa fa-file-text"></i> Daftar Penjualan
+                </a>
             </div>
         </div>
 
-        @if (! $cashierSession)
-            <div class="cashier-open-gate">
-                <div class="cashier-open-card">
-                    <div class="cashier-open-icon"><i class="fa fa-money"></i></div>
-                    <h2>Buka kasir</h2>
-                    <p class="text-muted">Cek uang fisik di cash drawer sebelum mulai transaksi, lalu simpan sebagai saldo awal sesi.</p>
-                    <form action="{{ route('cashier.open', $outlet) }}" method="POST">
-                        @csrf
-                        <div class="form-group text-left">
-                            <label for="opening_cashier_name">Nama kasir</label>
-                            <input id="opening_cashier_name" type="text" name="opening_cashier_name" class="form-control" value="{{ old('opening_cashier_name') }}" maxlength="150" placeholder="Contoh: Siti" required autofocus>
-                            <small class="help-block">Isi manual nama kasir yang sedang bertugas. Akun login tetap menjadi identitas kassa.</small>
-                        </div>
-                        <div class="form-group text-left">
-                            <label for="opening_cash">Nominal cash drawer saat buka</label>
-                            <div class="input-group input-group-lg">
-                                <span class="input-group-addon">Rp</span>
-                                <input id="opening_cash" type="text" inputmode="numeric" name="opening_cash" class="form-control" min="0" data-currency-input data-currency-decimals="0" autocomplete="off"
-                                    value="{{ old('opening_cash', $suggestedOpeningCash ?? 1000000) }}" required autofocus>
-                            </div>
-                            <small class="help-block">Saran saldo dari penutupan terakhir: Rp {{ number_format($suggestedOpeningCash ?? 1000000, 0, ',', '.') }}.</small>
-                        </div>
-                        <div class="form-group text-left">
-                            <label for="opening_note">Catatan pembukaan <small>(opsional)</small></label>
-                            <textarea id="opening_note" name="opening_note" class="form-control" rows="2" placeholder="Contoh: saldo awal dihitung bersama supervisor">{{ old('opening_note') }}</textarea>
-                        </div>
-                        <button class="btn btn-success btn-lg btn-block" type="submit"><i class="fa fa-unlock"></i> Buka kasir</button>
-                    </form>
-                </div>
-            </div>
-        @else
-            <div id="cart"></div>
-        @endif
+        <div id="cart"></div>
     </section>
-
-    @if ($cashierSession)
-        <div class="modal fade" id="bonModal" tabindex="-1" role="dialog" aria-labelledby="bonModalLabel">
-            <div class="modal-dialog modal-sm" role="document">
-                <div class="modal-content">
-                    <form action="{{ route('cashier.drawer-entry', $cashierSession) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="type" value="bon">
-                        <div class="modal-header">
-                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                            <h4 class="modal-title" id="bonModalLabel"><i class="fa fa-minus-circle"></i> Catat BON / Uang Keluar</h4>
-                        </div>
-                        <div class="modal-body">
-                            <p class="text-muted small">Catat setiap uang yang dikeluarkan dari cash drawer selama jam kerja.</p>
-                            <div class="form-group">
-                                <label for="bon_amount">Nominal</label>
-                                <div class="input-group">
-                                    <span class="input-group-addon">Rp</span>
-                                    <input id="bon_amount" type="number" name="amount" class="form-control" min="1" step="1000" required>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="bon_note">Keperluan</label>
-                                <textarea id="bon_note" name="note" class="form-control" rows="3" placeholder="Contoh: setor hasil penjualan ke owner" required></textarea>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-warning"><i class="fa fa-save"></i> Simpan BON</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal fade" id="drawerCheckModal" tabindex="-1" role="dialog" aria-labelledby="drawerCheckModalLabel">
-            <div class="modal-dialog modal-sm" role="document">
-                <div class="modal-content">
-                    <form action="{{ route('cashier.drawer-entry', $cashierSession) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="type" value="check">
-                        <div class="modal-header">
-                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                            <h4 class="modal-title" id="drawerCheckModalLabel"><i class="fa fa-calculator"></i> Cek cash drawer</h4>
-                        </div>
-                        <div class="modal-body">
-                            <p class="text-muted small">Hitung uang fisik sekarang. Sistem menyimpan nominal ini dan selisih terhadap kas berjalan untuk history.</p>
-                            <div class="form-group">
-                                <label for="check_amount">Uang fisik saat dicek</label>
-                                <div class="input-group">
-                                    <span class="input-group-addon">Rp</span>
-                                    <input id="check_amount" type="text" inputmode="numeric" name="amount" class="form-control" min="0" data-currency-input data-currency-decimals="0" autocomplete="off" required>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="check_note">Catatan</label>
-                                <textarea id="check_note" name="note" class="form-control" rows="2" placeholder="Contoh: pengecekan tengah shift" required></textarea>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan cek</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal fade" id="changeShiftModal" tabindex="-1" role="dialog" aria-labelledby="changeShiftModalLabel">
-            <div class="modal-dialog modal-sm" role="document">
-                <div class="modal-content">
-                    <form action="{{ route('cashier.change-shift', $cashierSession) }}" method="POST">
-                        @csrf
-                        <div class="modal-header">
-                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                            <h4 class="modal-title" id="changeShiftModalLabel"><i class="fa fa-refresh"></i> Ganti shift</h4>
-                        </div>
-                        <div class="modal-body">
-                            <p class="text-muted small">Akun kassa tetap login. Pergantian ini hanya mengganti nama kasir dan dapat dilakukan berkali-kali dalam satu sesi.</p>
-                            <div class="form-group">
-                                <label for="shift_cashier_name">Nama kasir baru</label>
-                                <input id="shift_cashier_name" type="text" name="name" class="form-control" maxlength="150" placeholder="Contoh: Budi" required>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-warning"><i class="fa fa-refresh"></i> Simpan ganti shift</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal fade" id="closeCashierModal" tabindex="-1" role="dialog" aria-labelledby="closeCashierModalLabel">
-            <div class="modal-dialog" role="document">
-                <div class="modal-content">
-                    <form action="{{ route('cashier.close', $cashierSession) }}" method="POST">
-                        @csrf
-                        <div class="modal-header">
-                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                            <h4 class="modal-title" id="closeCashierModalLabel"><i class="fa fa-lock"></i> Tutup kasir</h4>
-                        </div>
-                        <div class="modal-body">
-                            <div class="alert alert-info small">
-                                Saldo sistem saat ini: <strong>Rp {{ number_format($summary['expected_cash'] ?? 0, 0, ',', '.') }}</strong>.
-                                Hitung uang fisik, lalu sisakan saldo untuk besok.
-                            </div>
-                            <div class="row">
-                                <div class="col-sm-6 form-group">
-                                    <label for="closing_cash">Uang fisik saat tutup</label>
-                                    <div class="input-group">
-                                        <span class="input-group-addon">Rp</span>
-                                        <input id="closing_cash" type="text" inputmode="numeric" name="closing_cash" class="form-control" min="0" data-currency-input data-currency-decimals="0" autocomplete="off"
-                                            value="{{ old('closing_cash', $summary['expected_cash'] ?? 0) }}" required>
-                                    </div>
-                                </div>
-                                <div class="col-sm-6 form-group">
-                                    <label for="carry_over_cash">Saldo disisakan besok</label>
-                                    <div class="input-group">
-                                        <span class="input-group-addon">Rp</span>
-                                        <input id="carry_over_cash" type="text" inputmode="numeric" name="carry_over_cash" class="form-control" min="0" data-currency-input data-currency-decimals="0" autocomplete="off"
-                                            value="{{ old('carry_over_cash', $summary['opening_cash'] ?? 1000000) }}" required>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="closing_note">Catatan penutupan <small>(opsional)</small></label>
-                                <textarea id="closing_note" name="closing_note" class="form-control" rows="2" placeholder="Contoh: setoran dibawa supervisor">{{ old('closing_note') }}</textarea>
-                            </div>
-                            <p class="text-muted small">Setoran/uang yang diambil saat tutup dihitung otomatis: uang fisik dikurangi saldo besok. Jika berbeda dari saldo sistem, selisihnya masuk history.</p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-danger" onclick="return confirm('Tutup sesi kasir dan kembali ke daftar penjualan?')"><i class="fa fa-lock"></i> Tutup kasir</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endif
 @endsection
 
 @section('page-script')
@@ -232,9 +29,7 @@
         window.POS_PRODUCTS_URL = @json(route('outlet.products', ['outlet' => $outlet->id]));
         window.user = @json(auth()->user());
     </script>
-    @if ($cashierSession)
-        @vite(['resources/js/pos.js'])
-    @endif
+    @vite(['resources/js/pos.js'])
     <style>
         html:has(body.pos-mode), body.pos-mode { height:100%; overflow:hidden; }
         .pos-mode .wrapper { height:100vh; min-height:0; overflow:hidden; }
@@ -258,6 +53,44 @@
         .pos-cashier-details > .row { margin-bottom:0; }
         .pos-cashier-details > .table-responsive:nth-child(2) table { margin-bottom:0; }
         .pos-cashier-details tr[tabindex="0"]:focus, .pos-mode tr[tabindex="0"]:focus { outline:2px solid #605ca8; outline-offset:-2px; }
+        /* Kasir mode klik */
+        .pos-easy { height:100%; display:flex; flex-direction:column; max-width:900px; margin:0 auto; min-height:0; background:#fff; border-top:3px solid #605ca8; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+        .pos-easy-head { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid #eee; }
+        .pos-easy-add { height:52px; font-size:18px; font-weight:700; }
+        .pos-easy-items { flex:1 1 auto; min-height:0; overflow-y:auto; padding:6px 12px; }
+        .pos-easy-item { padding:10px 0; border-bottom:1px solid #f0f0f0; }
+        .pos-easy-item-top { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+        .pos-easy-item-name { font-size:15px; font-weight:600; }
+        .pos-easy-item-top .btn-link { padding:0 4px; }
+        .pos-easy-item-bottom { display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
+        .pos-easy-qty { display:flex; align-items:center; gap:4px; }
+        .pos-easy-qty .btn { width:46px; height:46px; font-size:16px; padding:0; }
+        .pos-easy-qty-val { min-width:64px; height:46px; border:1px solid #ddd; border-radius:4px; background:#fff; font-size:19px; font-weight:700; }
+        .pos-easy-item-price { text-align:right; display:flex; flex-direction:column; line-height:1.2; }
+        .pos-easy-item-price b { font-size:17px; }
+        .pos-easy-foot { flex:0 0 auto; padding:10px 12px; border-top:2px solid #eee; background:#fafafa; display:flex; flex-direction:column; gap:8px; }
+        .pos-easy-total { display:flex; justify-content:space-between; align-items:baseline; font-size:15px; }
+        .pos-easy-total b { font-size:30px; color:#605ca8; }
+        .pos-easy-submit { height:60px; font-size:24px; font-weight:700; letter-spacing:1px; }
+        /* Popup pilih produk */
+        .pos-modal { position:fixed; inset:0; z-index:1040; background:rgba(0,0,0,.45); padding:4vh 15px; }
+        .pos-modal-box { display:flex; flex-direction:column; max-width:1000px; max-height:92vh; margin:0 auto; background:#fff; border-radius:6px; box-shadow:0 8px 30px rgba(0,0,0,.3); }
+        .pos-modal-head { flex:0 0 auto; padding:12px 14px; border-bottom:1px solid #eee; display:flex; gap:10px; align-items:center; }
+        .pos-modal-head .form-control { flex:1 1 auto; }
+        .pos-modal-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; align-content:start; }
+        .pos-modal-body > p, .pos-modal-body > .btn { grid-column:1 / -1; }
+        .pos-product { position:relative; display:flex; flex-direction:column; align-items:center; text-align:center; padding:12px 8px; background:#fff; border:2px solid #e3e6ea; border-radius:6px; cursor:pointer; min-height:110px; }
+        .pos-product:hover:not(:disabled) { border-color:#605ca8; }
+        .pos-product:active:not(:disabled) { transform:scale(.97); }
+        .pos-product:disabled { opacity:.45; cursor:not-allowed; }
+        .pos-product.in-cart { border-color:#00a65a; background:#f1fbf5; }
+        .pos-product-name { font-size:15px; font-weight:600; line-height:1.2; flex:1 1 auto; }
+        .pos-product-cat { margin-top:2px; font-size:11px; color:#888; }
+        .pos-product-price small { font-size:11px; font-weight:400; color:#888; }
+        .pos-easy-unit { margin-left:6px; font-size:15px; font-weight:600; color:#555; }
+        .pos-product-price { margin-top:4px; font-size:15px; font-weight:700; color:#605ca8; }
+        .pos-product-stock { font-size:11px; color:#888; }
+        .pos-product-badge { position:absolute; top:4px; right:4px; min-width:26px; padding:2px 7px; border-radius:13px; background:#00a65a; color:#fff; font-weight:700; font-size:13px; }
         .cashier-open-gate { flex:1 1 auto; display:flex; align-items:center; justify-content:center; overflow:auto; }
         .cashier-open-card { width:100%; max-width:460px; padding:30px; text-align:center; background:#fff; border-top:4px solid #00a65a; box-shadow:0 2px 8px rgba(0,0,0,.1); }
         .cashier-open-card h2 { margin-top:10px; }

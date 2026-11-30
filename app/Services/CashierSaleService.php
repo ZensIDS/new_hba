@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\CashierSession;
 use App\Models\OutletPrice;
 use App\Models\OwnerStock;
+use App\Models\PaymentMethod;
 use App\Models\Penjualan;
 use App\Models\Transaction;
 use App\Models\Voucher;
@@ -16,6 +16,9 @@ use RuntimeException;
 
 class CashierSaleService
 {
+    /** Semua penjualan kasir memakai metode pembayaran default ini (payment_methods.id = 1). */
+    public const DEFAULT_PAYMENT_METHOD_ID = 1;
+
     public function __construct(
         private readonly PriceCalculator $calculator,
         private readonly OutletStockService $stockService,
@@ -44,19 +47,7 @@ class CashierSaleService
         }
 
         return DB::transaction(function () use ($user, $data, $cart, $outletId) {
-            $cashierSession = CashierSession::query()
-                ->where('outlet_id', $outletId)
-                ->where('cashier_id', $user->getAuthIdentifier())
-                ->where('status', 'open')
-                ->lockForUpdate()
-                ->first();
-            if (! $cashierSession) {
-                throw new RuntimeException('Buka kasir dan input saldo awal cash drawer sebelum memproses penjualan.');
-            }
-            $cashierShift = $cashierSession->activeShifts()->first();
-            if (! $cashierShift) {
-                throw new RuntimeException('Isi nama kasir atau lakukan ganti shift sebelum memproses penjualan.');
-            }
+            // Tanpa buka/tutup kasir & shift: penjualan langsung dicatat (sesi/shift = null).
 
             $rules = OutletPrice::with('outlet')->where('outlet_id', $outletId)
                 ->currentlyActive()
@@ -148,10 +139,11 @@ class CashierSaleService
 
             $voucherTotal = array_sum($voucherAmounts);
             $grandTotal = max(0, $subtotal - $voucherTotal);
-            $paidAmount = (float) ($data['paid_amount'] ?? 0);
-            if ($paidAmount < $grandTotal) {
-                throw new RuntimeException('Uang Diterima (F9) kurang dari Grand Total.');
-            }
+            // Tanpa input uang diterima/kembalian: dianggap dibayar pas sebesar total (transfer).
+            $paidAmount = (float) $grandTotal;
+
+            // Metode pembayaran selalu default (id 1); input dari client diabaikan.
+            $paymentMethod = PaymentMethod::find(self::DEFAULT_PAYMENT_METHOD_ID);
 
             $lastOrder = Penjualan::where('outlet_id', $outletId)
                 ->lockForUpdate()
@@ -167,8 +159,8 @@ class CashierSaleService
                     : \App\Models\User::defaultCustomer()->id,
                 'outlet_id' => $outletId,
                 'kasir_id' => $user->getAuthIdentifier(),
-                'cashier_session_id' => $cashierSession->id,
-                'cashier_shift_id' => $cashierShift->id,
+                'cashier_session_id' => null,
+                'cashier_shift_id' => null,
                 'voucher_id' => $vouchers->first()?->id,
                 'salesman_id' => $data['salesman_id'] ?? null,
                 'discount' => $discountTotal,
@@ -180,9 +172,9 @@ class CashierSaleService
                 'grand_total' => $grandTotal,
                 'paid_amount' => $paidAmount,
                 'change_amount' => $paidAmount - $grandTotal,
-                'payment_method_id' => $data['payment_method_id'] ?? null,
-                'payment_method_name' => $data['payment_method_name'] ?? null,
-                'payment_reference' => $data['payment_reference'] ?? null,
+                'payment_method_id' => $paymentMethod?->id,
+                'payment_method_name' => $paymentMethod?->name ?? 'Tunai',
+                'payment_reference' => null,
                 'status' => 'paid',
             ]);
 
@@ -237,10 +229,10 @@ class CashierSaleService
                 ]);
             }
 
-            if (! empty($data['payment_method_id'])) {
+            if ($paymentMethod) {
                 Transaction::create([
                     'penjualan_id' => $order->id,
-                    'payment_method' => $data['payment_method_id'],
+                    'payment_method' => $paymentMethod->id,
                     'tanggal' => now(),
                     'status' => 'paid',
                 ]);

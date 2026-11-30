@@ -237,12 +237,18 @@ class PenjualanController extends Controller
     {
         // Hanya kasir yang terikat ke satu outlet. Admin/superadmin (pusat) tidak punya
         // outlet sendiri, jadi tidak boleh di-redirect ke outlet kosong.
-        if (auth()->user()->role === 'kasir' && auth()->user()->outlet_id) {
+        if (in_array(auth()->user()->role, ['kasir', 'staff-outlet'], true) && auth()->user()->outlet_id) {
             return redirect()->route('outlet.show', auth()->user()->outlet_id);
         }
 
+        // Langsung masuk ke layar penjualan bila hanya ada satu outlet.
+        $outlets = Outlet::get();
+        if ($outlets->count() === 1) {
+            return redirect()->route('outlet.show', $outlets->first()->id);
+        }
+
         return view('penjualan.create', [
-            'outlets' => Outlet::get(),
+            'outlets' => $outlets,
         ]);
     }
 
@@ -250,15 +256,11 @@ class PenjualanController extends Controller
     {
         // Total, subtotal, diskon, promo, dan kembalian dihitung server dari keranjang
         // (CashierSaleService), jadi tidak diterima dari client. customer_id boleh kosong
-        // (pelanggan Umum).
+        // (pelanggan Umum). Metode pembayaran selalu default (payment_methods.id = 1), ditentukan server.
         $data = $request->validate([
             'outlet_id' => 'nullable|integer|exists:outlets,id',
             'customer_id' => 'nullable|exists:users,id',
             'salesman_id' => 'nullable',
-            'paid_amount' => 'required|numeric|min:0',
-            'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
-            'payment_method_name' => 'nullable|string|max:255',
-            'payment_reference' => 'nullable|string|max:255',
             'voucher_codes' => 'nullable|array',
             'voucher_codes.*' => 'string|max:100',
             'promotion_codes' => 'nullable|array',
@@ -335,14 +337,17 @@ class PenjualanController extends Controller
         $outletFirst = preg_split('/\s+/', trim((string) ($penjualan->outlet?->name ?? 'LUWES')))[0] ?: 'LUWES';
         $outletFirst = mb_strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $outletFirst) ?: 'LUWES');
 
-        $customerName = $penjualan->customer?->name ?? 'Umum';
-        $abbr = '';
-        foreach (preg_split('/[^A-Za-z0-9]+/', $customerName, -1, PREG_SPLIT_NO_EMPTY) as $word) {
-            // Kata angka (07) atau kata kapital semua (SPPG) dipakai utuh; kata biasa diambil huruf depannya.
-            $isWhole = ctype_digit($word) || (strlen($word) > 1 && $word === strtoupper($word));
-            $abbr .= $isWhole ? $word : mb_strtoupper(mb_substr($word, 0, 1));
+        // Pakai Kode Customer (diisi di menu Customer). Bila kode belum diisi, jatuh ke singkatan nama.
+        $abbr = mb_strtoupper(preg_replace('/[^A-Za-z0-9\-]/', '', (string) ($penjualan->customer?->kode_customer ?? '')));
+        if ($abbr === '') {
+            $customerName = $penjualan->customer?->name ?? 'Umum';
+            foreach (preg_split('/[^A-Za-z0-9]+/', $customerName, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                // Kata angka (07) atau kata kapital semua (SPPG) dipakai utuh; kata biasa diambil huruf depannya.
+                $isWhole = ctype_digit($word) || (strlen($word) > 1 && $word === strtoupper($word));
+                $abbr .= $isWhole ? $word : mb_strtoupper(mb_substr($word, 0, 1));
+            }
+            $abbr = $abbr !== '' ? $abbr : 'UMUM';
         }
-        $abbr = $abbr !== '' ? $abbr : 'UMUM';
 
         $query = Penjualan::query()
             ->whereYear('created_at', $date->year)

@@ -82,6 +82,10 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::post('/cart-change-qty', [CartController::class, 'changeQty'])->name('cart.change-qty');
     Route::post('/cart/destroy', [CartController::class, 'destroy'])->name('cart.destroy');
     Route::delete('/cart-empty', [CartController::class, 'empty'])->name('cart.empty');
+    // Dipakai layar kasir: keranjang hanya data sementara (bukan data master), jadi memakai POST
+    // supaya tidak ikut dijaga deletion.guard (yang mengubah hapus oleh admin pusat menjadi permintaan hapus).
+    Route::post('/cart/remove', [CartController::class, 'destroy'])->name('cart.remove');
+    Route::post('/cart/clear', [CartController::class, 'empty'])->name('cart.clear');
     Route::post('/wishlist-pos', [CartController::class, 'addToWishlist'])->name('wishlist-pos.store');
     Route::get('/wishlist-pos/{outlet_id}', [CartController::class, 'getWishlist'])->name('wishlist-pos.index');
     Route::post('/wishlist/move-to-cart', [CartController::class, 'moveToCart'])->name('wishlist.move-to-cart');

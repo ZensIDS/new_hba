@@ -32,6 +32,8 @@ class ProductResource extends JsonResource
                 'barcode' => $this->code,
                 'code' => $this->code,
                 'harga_jual' => $displayPrice,
+                'satuan' => $this->satuan,
+                'category_name' => $this->relationLoaded('category') ? $this->category?->name : null,
                 'image_url' => asset($this->pic),
                 'is_serialized' => $this->is_serialized,
                 'total_stock' => $isOutletContext ? $ownerStocks->sum('qty') : $this->total_stock,

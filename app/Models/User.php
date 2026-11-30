@@ -25,6 +25,7 @@ class User extends Authenticatable
         'email',
         'alamat',
         'no_telp',
+        'kode_customer',
         'password',
         'limit_discount',
         'outlet_id',
