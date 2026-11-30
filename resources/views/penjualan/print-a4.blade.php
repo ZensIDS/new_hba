@@ -319,10 +319,6 @@
         </div>
     </div>
 
-    <div class="page-foot">
-        Harga Barang Sudah termasuk PPN{{-- footer outlet (DB) tidak dipakai lagi di A4 --}}
-    </div>
-
 </div>{{-- /.sheet --}}
 
     <div class="no-print">

@@ -211,7 +211,11 @@
         <div><div>Hormat Kami,</div><div class="space"></div><div class="line"></div></div>
     </div>
 
-    <div class="footer-msg">Harga Barang Sudah termasuk PPN</div>
+    @if ($penjualan->outlet?->footer)
+        <div class="footer-msg">{!! $penjualan->outlet->footer !!}</div>
+    @else
+        <div class="footer-msg">Harga Barang Sudah termasuk PPN &mdash; Terima Kasih Atas Kunjungan Anda</div>
+    @endif
     <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @harapanbaru.supplier</div>
 
 </div>{{-- /.sheet --}}
