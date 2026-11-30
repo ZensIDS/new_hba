@@ -320,11 +320,7 @@
     </div>
 
     <div class="page-foot">
-        @if ($penjualan->outlet?->footer)
-            {!! $penjualan->outlet->footer !!}
-        @else
-            Harga Barang Sudah termasuk PPN
-        @endif
+        Harga Barang Sudah termasuk PPN{{-- footer outlet (DB) tidak dipakai lagi di A4 --}}
     </div>
 
 </div>{{-- /.sheet --}}
