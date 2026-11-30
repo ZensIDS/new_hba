@@ -62,11 +62,11 @@
                                 @foreach ($penjualan->displayItems() as $item)
                                     <tr>
                                         <td>{{ $item->serial_number ? $item->serial_number : $item->product?->code }} - {{ $item->product->name }}</td>
-                                        <td>{{ $item->qty }}</td>
+                                        <td>@qty($item->qty)</td>
                                         <td>@currency($item->price)</td>
-                                        <td>@currency($item->subtotal ?? ($item->qty * $item->price))</td>
+                                        <td>@currency($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price))</td>
                                     </tr>
-                                    @php $totalCost += $item->subtotal ?? ($item->qty * $item->price); @endphp
+                                    @php $totalCost += $item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price); @endphp
                                 @endforeach
                                 @php $grandTotal = $penjualan->grand_total ?? ($totalCost - $penjualan->discount - $penjualan->voucher?->value); @endphp
                                 <tr>

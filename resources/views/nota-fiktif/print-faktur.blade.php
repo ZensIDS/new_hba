@@ -9,7 +9,7 @@
         $items = $nota->items;
         $itemCount = $items->sum(fn ($item) => (float) $item->qty);
         $money = fn ($value) => number_format((float) $value, 0, ',', '.');
-        $fmtQty = fn ($q) => rtrim(rtrim(number_format((float) $q, 2, ',', '.'), '0'), ',');
+        $fmtQty = fn ($q) => \App\Support\Qty::format($q);
     @endphp
     <style>
         /* Continuous form 9,5 x 11 inch = 24,13 x 27,94 cm */

@@ -13,7 +13,7 @@
         $titleFont = $paper === '58' ? '16px' : '20px';
         $totalFont = $paper === '58' ? '15px' : '18px';
         $itemCount = $nota->items->sum(fn ($i) => (float) $i->qty);
-        $fmtQty = fn ($q) => rtrim(rtrim(number_format((float) $q, 2, ',', '.'), '0'), ',');
+        $fmtQty = fn ($q) => \App\Support\Qty::format($q);
     @endphp
     <style>
         @page { size: {{ $paper }}mm auto; margin: 0; }

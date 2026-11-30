@@ -37,6 +37,7 @@
                                         name="items[{{ $item->id }}][qty_sent]"
                                         class="form-control input-sm text-center"
                                         value="{{ $item->qty }}"
+                                        step="{{ $item->product->allowsDecimalQty() ? '0.001' : '1' }}"
                                         min="0" max="{{ $item->qty }}" required>
                                 </td>
                             </tr>

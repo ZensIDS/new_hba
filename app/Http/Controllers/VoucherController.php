@@ -344,7 +344,7 @@ class VoucherController extends Controller
             ])->values()->all(),
             'bonuses' => $promotion->bonuses->map(fn ($bonus) => [
                 'name' => $bonus->name,
-                'qty' => (int) $bonus->qty,
+                'qty' => \App\Support\Qty::normalize($bonus->qty),
             ])->values()->all(),
             'outlet_ids' => $promotion->outlets->pluck('id')->values()->all(),
             'outlet_names' => $promotion->outlets->pluck('name')->values()->all(),

@@ -37,12 +37,12 @@
         $titleFont = $paper === '58' ? '16px' : '20px';
         $totalFont = $paper === '58' ? '15px' : '18px';
         $items = $penjualan->displayItems();
-        $itemCount = $items->sum(fn ($item) => (int) $item->qty);
+        $itemCount = \App\Support\Qty::normalize($items->sum(fn ($item) => (float) $item->qty));
         $subtotalBeforePromotion = $items->sum(fn ($item) => (float) (
             $item->base_subtotal
                 ?? ($item->base_price !== null
-                    ? (float) $item->qty * (float) $item->base_price
-                    : ($item->subtotal ?? ((float) $item->qty * (float) $item->price)))
+                    ? \App\Support\Qty::money($item->qty, $item->base_price)
+                    : ($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price)))
         ));
         $promotionTotal = (float) ($penjualan->promotion_total ?? 0);
         $voucherTotal = (float) ($penjualan->voucher_total ?? 0);
@@ -135,19 +135,19 @@
     <table>
         @foreach ($items as $item)
             @php
-                $lineSubtotal = (float) ($item->subtotal ?? ((float) $item->qty * (float) $item->price));
+                $lineSubtotal = (float) ($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price));
                 $unitPrice = (float) $item->price;
                 $referencePrice = (float) ($item->harga_aktif ?? $item->base_price ?? $unitPrice);
                 $discountPerUnit = max(0, $referencePrice - $unitPrice);
-                $discountTotal = $discountPerUnit * (float) $item->qty;
+                $discountTotal = \App\Support\Qty::money($item->qty, $discountPerUnit);
             @endphp
             <tr class="item-row"><td colspan="2" class="item-name">{{ \Illuminate\Support\Str::words($item->product?->name ?? 'Produk', 9, '...') }}</td></tr>
             <tr class="item-row qty-price">
-                <td>{{ $item->qty }} x @if ($referencePrice > $unitPrice)<span class="strike">{{ number_format($referencePrice, 0, ',', '.') }}</span> @endif{{ number_format($unitPrice, 0, ',', '.') }}</td>
+                <td>@qty($item->qty) x @if ($referencePrice > $unitPrice)<span class="strike">{{ number_format($referencePrice, 0, ',', '.') }}</span> @endif{{ number_format($unitPrice, 0, ',', '.') }}</td>
                 <td class="price-col">{{ number_format($lineSubtotal, 0, ',', '.') }}</td>
             </tr>
             @if ($discountTotal > 0)
-                <tr class="disc-row"><td>Diskon Item ({{ $item->qty }}x {{ number_format($discountPerUnit, 0, ',', '.') }})</td><td class="disc-value">-{{ number_format($discountTotal, 0, ',', '.') }}</td></tr>
+                <tr class="disc-row"><td>Diskon Item (@qty($item->qty)x {{ number_format($discountPerUnit, 0, ',', '.') }})</td><td class="disc-value">-{{ number_format($discountTotal, 0, ',', '.') }}</td></tr>
             @endif
         @endforeach
     </table>
@@ -155,7 +155,7 @@
     <hr>
 
     <table class="totals">
-        <tr><td class="label">Jumlah Item</td><td class="value">{{ $itemCount }}</td></tr>
+        <tr><td class="label">Jumlah Item</td><td class="value">@qty($itemCount)</td></tr>
         <tr><td class="label">Subtotal</td><td class="value">@currency($subtotalBeforePromotion)</td></tr>
         @if ($promotionTotal > 0)<tr><td class="label">Diskon Rafaksi</td><td class="value">-@currency($promotionTotal)</td></tr>@endif
         @if ($voucherTotal > 0)<tr><td class="label">Voucher</td><td class="value">-@currency($voucherTotal)</td></tr>@endif

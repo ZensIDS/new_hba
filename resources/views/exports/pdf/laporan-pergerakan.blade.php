@@ -37,7 +37,7 @@
                     <td class="tc">{{ $row['hari_tanpa'] }}</td>
                     <td class="tc">{{ $row['kategori'] }}</td>
                     <td class="tc">{{ $row['status_stok'] }}</td>
-                    <td class="tc">{{ $row['min_stok'] }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($row['min_stok']) }}</td>
                     <td class="tc">{{ $row['saran_reorder'] }}</td>
                     <td class="tc">{{ $row['qty_reorder'] }}</td>
                     <td>{{ $row['keterangan'] }}</td>

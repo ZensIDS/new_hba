@@ -80,10 +80,10 @@
                 <td>{{ $item->product->code ?? '-' }}</td>
                 <td>{{ $item->product->name ?? '-' }}</td>
                 <td class="tc">{{ $item->sku ?? '-' }}</td>
-                <td class="tc">{{ $item->qty . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
+                <td class="tc">{{ \App\Support\Qty::format($item->qty) . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
                 <td class="tc">{{ $item->product->satuan ?? 'PCS' }}</td>
                 <td class="tr">Rp {{ number_format($item->harga ?? 0, 0, ',', '.') }}</td>
-                <td class="tr">Rp {{ number_format($item->qty * ($item->harga ?? 0), 0, ',', '.') }}</td>
+                <td class="tr">Rp {{ number_format(\App\Support\Qty::money($item->qty, $item->harga ?? 0), 0, ',', '.') }}</td>
                 <td>{{ $item->alasan }}</td>
             </tr>
         @empty

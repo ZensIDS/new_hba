@@ -111,8 +111,8 @@
                                     <td class="qty-diminta-cell">
                                         <div class="input-group input-group-md" style="min-width:150px">
                                             <input type="text"
-                                                inputmode="numeric"
-                                                pattern="[0-9]*"
+                                                inputmode="{{ $product->allowsDecimalQty() ? 'decimal' : 'numeric' }}"
+                                                data-decimal="{{ $product->allowsDecimalQty() ? 1 : 0 }}"
                                                 autocomplete="off"
                                                 class="form-control input-md input-qty-diminta"
                                                 value="{{ $totalQty }}">
@@ -347,7 +347,10 @@ $(document).ready(function() {
     // Batasi input Qty Diminta hanya menerima digit angka (input teks, bukan number, biar aman dari scroll)
     $(document).on('input', '.input-qty-diminta', function() {
         let $input = $(this);
-        let cleaned = $input.val().replace(/[^0-9]/g, '');
+        // Produk desimal (kg, liter, dst.) boleh koma/titik dan maks. 3 angka di belakang koma; produk biasa hanya digit.
+        let cleaned = $input.data('decimal') == 1
+            ? $input.val().replace(/[^0-9.,]/g, '').replace(/^([0-9]*[.,][0-9]{0,3}).*$/, '$1')
+            : $input.val().replace(/[^0-9]/g, '');
         if (cleaned !== $input.val()) {
             $input.val(cleaned);
         }
@@ -370,7 +373,8 @@ $(document).ready(function() {
         let itemId = $btn.data('item-id');
         let newQty = $input.val().trim();
 
-        if (newQty === '' || !/^[0-9]+$/.test(newQty)) {
+        const isDecimal = $input.data('decimal') == 1;
+        if (newQty === '' || !(isDecimal ? /^[0-9]+([.,][0-9]{1,3})?$/ : /^[0-9]+$/).test(newQty)) {
             alert('Qty diminta harus berupa angka.');
             return;
         }

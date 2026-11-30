@@ -6,6 +6,7 @@ use App\Exports\Support\RequestReportExport;
 use App\Models\Product;
 use App\Models\ProductMinimumAdjustment;
 use App\Models\StockMovement;
+use App\Support\Qty;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -39,7 +40,7 @@ class LaporanPergerakanExport extends RequestReportExport
             self::col('Hari Tanpa Trx', 'int', 12),
             self::col('Kategori', 'center', 16),
             self::col('Status Stok', 'center', 13),
-            self::col('Min Stok', 'int', 10),
+            self::col('Min Stok', 'qty', 10),
             self::col('Saran Reorder', 'center', 12),
             self::col('Qty Reorder', 'qty', 11),
             self::col('Konversi Reorder', 'center', 18),
@@ -68,20 +69,20 @@ class LaporanPergerakanExport extends RequestReportExport
             ->keyBy('product_id');
 
         foreach ($products as $p) {
-            $qty = (int) ($p->stock_qty ?? 0);
+            $qty = Qty::normalize($p->stock_qty ?? 0);
             $stat = $movementStats[$p->id] ?? null;
-            $totalOut = (int) ($stat?->total_out ?? 0);
+            $totalOut = Qty::normalize($stat?->total_out ?? 0);
             $months = max(1, (int) Carbon::parse($stat?->first_date ?? now())->diffInMonths(now()) + 1);
             $avgKeluar = round($totalOut / $months, 1);
             $hariTanpa = $stat ? (int) now()->diffInDays(Carbon::parse($stat->last_date)) : 0;
             $baseMin = $p->min_stock ?? 0;
             $adj = $activeAdjs->get($p->id);
-            $minStok = $adj ? (int) ceil($baseMin * (1 + $adj->adjustment_percentage / 100)) : (int) $baseMin;
+            $minStok = Product::applyMinAdjustment($baseMin, $adj?->adjustment_percentage);
 
             $kategori = $avgKeluar >= 10 ? 'Fast Moving' : ($avgKeluar >= 3 ? 'Medium Moving' : 'Slow Moving');
-            $statusStok = $qty > $minStok ? 'Aman' : ($qty > 0 ? 'Kritis' : 'Habis');
-            $perluReorder = $qty <= $minStok;
-            $qtyReorder = $perluReorder ? max(0, $minStok * 2 - $qty) : 0;
+            $statusStok = ! Qty::lte($qty, $minStok) ? 'Aman' : ($qty > Qty::EPSILON ? 'Kritis' : 'Habis');
+            $perluReorder = Qty::lte($qty, $minStok);
+            $qtyReorder = $perluReorder ? max(0, Qty::normalize($minStok * 2 - $qty)) : 0;
 
             yield [
                 $p->code ?? '-',

@@ -91,7 +91,7 @@
                 $stock    = $pembelian->stocks->where('product_id', $item->product_id)->first();
                 $qtyPo    = $item->qty ?? 0;
                 $qtyTerima = $item->qty_diterima ?? $stock?->qty ?? 0;
-                $selisih  = $qtyTerima - $qtyPo;
+                $selisih  = \App\Support\Qty::normalize($qtyTerima - $qtyPo);
                 $kPo      = $item->product?->konversiDisplay($qtyPo);
                 $kTerima  = $item->product?->konversiDisplay($qtyTerima);
             @endphp
@@ -104,10 +104,10 @@
                     {{ $stock?->expired_date ? \Carbon\Carbon::parse($stock->expired_date)->format('d/m/Y') : '-' }}
                 </td>
                 <td class="tc">{{ $item->product?->satuan ?? 'PCS' }}</td>
-                <td class="tc">{{ $qtyPo . ($kPo && $kPo !== '-' ? " ({$kPo})" : '') }}</td>
-                <td class="tc"><strong>{{ $qtyTerima . ($kTerima && $kTerima !== '-' ? " ({$kTerima})" : '') }}</strong></td>
+                <td class="tc">{{ \App\Support\Qty::format($qtyPo) . ($kPo && $kPo !== '-' ? " ({$kPo})" : '') }}</td>
+                <td class="tc"><strong>{{ \App\Support\Qty::format($qtyTerima) . ($kTerima && $kTerima !== '-' ? " ({$kTerima})" : '') }}</strong></td>
                 <td class="tc" style="{{ $selisih < 0 ? 'color:#c00;' : '' }}">
-                    {{ ($selisih >= 0 ? '+' : '') . $selisih }}
+                    {{ ($selisih >= 0 ? '+' : '') . \App\Support\Qty::format($selisih) }}
                 </td>
                 <td class="tc">Baik</td>
             </tr>
@@ -128,12 +128,12 @@
     <tr>
         <td class="label">Total Qty PO</td>
         <td class="colon">:</td>
-        <td>{{ $totalQtyPo }}</td>
+        <td>{{ \App\Support\Qty::format($totalQtyPo) }}</td>
     </tr>
     <tr>
         <td class="label">Total Qty Diterima</td>
         <td class="colon">:</td>
-        <td><strong>{{ $totalQtyTerima }}</strong></td>
+        <td><strong>{{ \App\Support\Qty::format($totalQtyTerima) }}</strong></td>
     </tr>
     <tr>
         <td class="label">Total Nilai</td>

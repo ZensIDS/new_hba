@@ -63,7 +63,7 @@ class KartuStokExport implements FromCollection, WithHeadings, WithMapping, With
         $fmt = function ($qty) {
             $k = $this->product->konversiDisplay($qty);
 
-            return $qty.($k && $k !== '-' ? " ({$k})" : '');
+            return \App\Support\Qty::format($qty).($k && $k !== '-' ? " ({$k})" : '');
         };
 
         return [
@@ -174,17 +174,17 @@ class KartuStokExport implements FromCollection, WithHeadings, WithMapping, With
 
         $summaryRow = $highestRow + 2;
         $sheet->setCellValue('B'.$summaryRow, 'Total Masuk :');
-        $sheet->setCellValue('D'.$summaryRow, $totalMasuk);
+        $sheet->setCellValue('D'.$summaryRow, \App\Support\Qty::normalize($totalMasuk));
         $sheet->setCellValue('F'.$summaryRow, 'Total Keluar :');
-        $sheet->setCellValue('H'.$summaryRow, $totalKeluar);
+        $sheet->setCellValue('H'.$summaryRow, \App\Support\Qty::normalize($totalKeluar));
 
         $sheet->setCellValue('B'.($summaryRow + 1), 'Stok Fisik (Gudang) :');
-        $sheet->setCellValue('D'.($summaryRow + 1), $summary['total_qty']);
+        $sheet->setCellValue('D'.($summaryRow + 1), \App\Support\Qty::normalize($summary['total_qty']));
         $sheet->setCellValue('F'.($summaryRow + 1), 'Saldo Kartu :');
-        $sheet->setCellValue('H'.($summaryRow + 1), $summary['total_saldo_kartu']);
+        $sheet->setCellValue('H'.($summaryRow + 1), \App\Support\Qty::normalize($summary['total_saldo_kartu']));
 
         $sheet->setCellValue('B'.($summaryRow + 2), 'Selisih :');
-        $sheet->setCellValue('D'.($summaryRow + 2), $summary['total_selisih']);
+        $sheet->setCellValue('D'.($summaryRow + 2), \App\Support\Qty::normalize($summary['total_selisih']));
 
         $sheet->getStyle('B'.$summaryRow.':H'.($summaryRow + 2))
             ->getBorders()->getOutline()->setBorderStyle(Border::BORDER_THIN);
@@ -202,9 +202,9 @@ class KartuStokExport implements FromCollection, WithHeadings, WithMapping, With
         foreach ($summary['breakdown'] as $b) {
             $r++;
             $sheet->setCellValue('B'.$r, $b['sku']);
-            $sheet->setCellValue('D'.$r, $b['qty']);
-            $sheet->setCellValue('F'.$r, $b['saldo_kartu']);
-            $sheet->setCellValue('H'.$r, $b['selisih']);
+            $sheet->setCellValue('D'.$r, \App\Support\Qty::normalize($b['qty']));
+            $sheet->setCellValue('F'.$r, \App\Support\Qty::normalize($b['saldo_kartu']));
+            $sheet->setCellValue('H'.$r, \App\Support\Qty::normalize($b['selisih']));
         }
 
         // SIGNATURE

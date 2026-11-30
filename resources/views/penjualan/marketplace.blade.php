@@ -49,11 +49,11 @@
                                             @foreach ($value->items as $item)
                                                 <tr>
                                                     <td>{{ $item->product->name }}</td>
-                                                    <td>{{ $item->qty }}</td>
+                                                    <td>@qty($item->qty)</td>
                                                     <td>@currency($item->price)</td>
-                                                    <td>@currency($item->qty * $item->price)</td>
+                                                    <td>@currency(\App\Support\Qty::money($item->qty, $item->price))</td>
                                                 </tr>
-                                            @php $totalCost += $item->qty * $item->price; @endphp
+                                            @php $totalCost += \App\Support\Qty::money($item->qty, $item->price); @endphp
                                             @endforeach
                                             <tr>
                                                 <th>Diskon : @currency($value->discount)</th>

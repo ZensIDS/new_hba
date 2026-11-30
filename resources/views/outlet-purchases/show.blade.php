@@ -35,7 +35,7 @@
                         @foreach ($purchase->items as $item)
                             <tr>
                                 <td>{{ $item->product?->code }} — {{ $item->product?->name }}</td>
-                                <td>{{ $item->qty }}</td>
+                                <td>@qty($item->qty)</td>
                                 <td>@currency($item->harga_beli)</td>
                                 <td>{{ $item->batch_number }}</td>
                                 <td>@currency($item->subtotal)</td>

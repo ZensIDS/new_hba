@@ -4,8 +4,10 @@ namespace App\Exports;
 
 use App\Exports\Support\BaseReportExport;
 use App\Exports\Support\ReportHelpers;
+use App\Models\Product;
 use App\Models\ProductMinimumAdjustment;
 use App\Models\Stock;
+use App\Support\Qty;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -49,8 +51,8 @@ class StockExport extends BaseReportExport
             self::col('Konversi Batch', 'center', 18),
             self::col('Total Stok Produk', 'qty', 13),
             self::col('Konversi Total', 'center', 18),
-            self::col('Min Stok', 'int', 10),
-            self::col('Selisih', 'int', 10),
+            self::col('Min Stok', 'qty', 10),
+            self::col('Selisih', 'qty', 10),
             self::col('Status Stok', 'center', 13),
             self::col('Status Expired', 'center', 15),
             self::col('Lokasi', 'center', 12),
@@ -78,13 +80,11 @@ class StockExport extends BaseReportExport
         foreach ($stocks as $s) {
             $baseMin = $s->product?->min_stock ?? 0;
             $adj = $activeAdjs->get($s->product_id);
-            $minStok = $adj
-                ? (int) ceil($baseMin * (1 + $adj->adjustment_percentage / 100))
-                : (int) $baseMin;
-            $totalQty = (int) ($productTotals[$s->product_id] ?? 0);
-            $statusStok = $totalQty > $minStok ? 'Aman' : ($totalQty > 0 ? 'Kritis' : 'Habis');
+            $minStok = Product::applyMinAdjustment($baseMin, $adj?->adjustment_percentage);
+            $totalQty = Qty::normalize($productTotals[$s->product_id] ?? 0);
+            $statusStok = ! Qty::lte($totalQty, $minStok) ? 'Aman' : ($totalQty > Qty::EPSILON ? 'Kritis' : 'Habis');
             $statusExp = $s->expired_at ? (Carbon::parse($s->expired_at)->isPast() ? 'Expired' : 'Belum Expired') : '-';
-            $qty = $s->qty ?? 0;
+            $qty = Qty::normalize($s->qty ?? 0);
 
             yield [
                 $s->product?->code ?? '-',
@@ -98,7 +98,7 @@ class StockExport extends BaseReportExport
                 $totalQty,
                 $this->konversi($s->product, $totalQty),
                 $minStok,
-                $totalQty - $minStok,
+                Qty::normalize($totalQty - $minStok),
                 $statusStok,
                 $statusExp,
                 $s->location ?? '-',
@@ -119,6 +119,6 @@ class StockExport extends BaseReportExport
     protected function numberFormat(array $column, int $index): string
     {
         // Selisih tampil dengan tanda +/-.
-        return $column['header'] === 'Selisih' ? '+#,##0;-#,##0;0' : parent::numberFormat($column, $index);
+        return $column['header'] === 'Selisih' ? $this->qtyFormat($index, true) : parent::numberFormat($column, $index);
     }
 }

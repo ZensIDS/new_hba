@@ -25,14 +25,14 @@
     </script>
     @php
         $items = $penjualan->displayItems();
-        $itemCount = $items->sum(fn ($item) => (int) $item->qty);
+        $itemCount = \App\Support\Qty::normalize($items->sum(fn ($item) => (float) $item->qty));
 
         // Rumus sama persis dengan struk (print.blade.php) supaya angka konsisten.
         $lineBase = fn ($item) => (float) (
             $item->base_subtotal
                 ?? ($item->base_price !== null
-                    ? (float) $item->qty * (float) $item->base_price
-                    : ($item->subtotal ?? ((float) $item->qty * (float) $item->price)))
+                    ? \App\Support\Qty::money($item->qty, $item->base_price)
+                    : ($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price)))
         );
         $subtotalBeforePromotion = $items->sum($lineBase);
         $promotionTotal = (float) ($penjualan->promotion_total ?? 0);
@@ -174,17 +174,17 @@
                     $unitPrice = (float) $item->price;
                     $referencePrice = (float) ($item->harga_aktif ?? $item->base_price ?? $unitPrice);
                     $discountPerUnit = max(0, $referencePrice - $unitPrice);
-                    $discountTotal = $discountPerUnit * (float) $item->qty;
+                    $discountTotal = \App\Support\Qty::money($item->qty, $discountPerUnit);
                 @endphp
                 <tr>
                     <td class="center">{{ $loop->iteration }}</td>
                     <td>
                         {{ $item->product?->name ?? 'Produk' }}
                         @if ($discountTotal > 0)
-                            <div class="small">Diskon item {{ $item->qty }} x {{ $money($discountPerUnit) }} = -{{ $money($discountTotal) }}</div>
+                            <div class="small">Diskon item @qty($item->qty) x {{ $money($discountPerUnit) }} = -{{ $money($discountTotal) }}</div>
                         @endif
                     </td>
-                    <td class="num">{{ $item->qty }} {{ $item->product?->satuan }}</td>
+                    <td class="num">@qty($item->qty) {{ $item->product?->satuan }}</td>
                     <td class="num">{{ $money($unitPrice) }}</td>
                     <td class="num">{{ $money($lineBase($item)) }}</td>
                 </tr>
@@ -194,7 +194,7 @@
 
     <div class="row summary">
         <div class="notes small">
-            Jumlah Item : {{ $itemCount }}
+            Jumlah Item : @qty($itemCount)
             @if ($penjualan->payment_reference)<br>Ref. Bayar : {{ $penjualan->payment_reference }}@endif
         </div>
         <table class="totals">

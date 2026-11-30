@@ -58,10 +58,10 @@ class ReturPembelianSingleExport implements FromCollection, WithHeadings, WithMa
             $item->product->code ?? '-',
             $item->product->name ?? '-',
             $item->sku ?? '-',
-            $item->qty.($k && $k !== '-' ? " ({$k})" : ''),
+            \App\Support\Qty::format($item->qty).($k && $k !== '-' ? " ({$k})" : ''),
             $item->product->satuan ?? 'PCS',
             'Rp '.number_format($item->harga ?? 0, 0, ',', '.'),
-            'Rp '.number_format(($item->qty * ($item->harga ?? 0)), 0, ',', '.'),
+            'Rp '.number_format(\App\Support\Qty::money($item->qty, $item->harga ?? 0), 0, ',', '.'),
             $item->alasan,
             $resolution,
         ];

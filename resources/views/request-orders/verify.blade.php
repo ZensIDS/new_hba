@@ -55,7 +55,7 @@
                                 @csrf
                                 <div id="stock-assignment-container">
                                     @foreach ($requestOrder->items as $index => $item)
-                                        <div class="panel panel-default item-panel" data-item-id="{{ $item->id }}">
+                                        <div class="panel panel-default item-panel" data-item-id="{{ $item->id }}" data-decimal="{{ $item->product->allowsDecimalQty() ? 1 : 0 }}">
                                             <div class="panel-heading">
                                                 <strong>{{ $item->product->name }}</strong>
                                                 - Requested: <span class="label label-info">{{ $item->qty_requested }}</span>
@@ -100,7 +100,8 @@
                                                             <td>
                                                                 <input type="number"
                                                                     name="stock_assignments[{{ $index }}_0][qty]"
-                                                                    class="form-control assign-qty" min="1"
+                                                                    class="form-control assign-qty" min="{{ $item->product->allowsDecimalQty() ? '0.001' : '1' }}"
+                                                                    step="{{ $item->product->allowsDecimalQty() ? '0.001' : '1' }}"
                                                                     value="{{ $item->qty_requested }}" required>
                                                             </td>
                                                             <td>
@@ -222,15 +223,18 @@
 
 @section('page-script')
     <script>
+        // Qty desimal: bulatkan 3 angka di belakang koma supaya 0,1 + 0,2 tidak menjadi 0,30000000000000004.
+        const r3 = (value) => Math.round((parseFloat(String(value).replace(',', '.')) || 0) * 1000) / 1000;
+
         $(document).ready(function() {
             let rowCounters = {};
 
             // Update available qty and auto-adjust assign qty when stock selected
             $(document).on('change', '.stock-select', function() {
                 const row = $(this).closest('tr');
-                const available = parseInt($(this).find(':selected').data('available')) || 0;
+                const available = r3($(this).find(':selected').data('available'));
                 const assignQtyInput = row.find('.assign-qty');
-                const currentValue = parseInt(assignQtyInput.val()) || 0;
+                const currentValue = r3(assignQtyInput.val());
 
                 row.find('.available-qty').text(available);
                 assignQtyInput.attr('max', available);
@@ -254,7 +258,8 @@ $(document).on('click', '.add-stock-row', function() {
     const panel = $(this).closest('.item-panel');
     const tbody = panel.find('.stock-rows');
     const productId = panel.find('.stock-select').first().data('product-id');
-    const remainingQty = parseInt(panel.find('.remaining-qty').text()) || 0;
+    const remainingQty = r3(panel.find('.remaining-qty').text());
+    const isDecimal = panel.data('decimal') == 1;
 
     if (!rowCounters[itemId]) rowCounters[itemId] = 1;
     else rowCounters[itemId]++;
@@ -279,7 +284,8 @@ $(document).on('click', '.add-stock-row', function() {
                 <input type="number"
                        name="stock_assignments[${itemId}_${rowCounters[itemId]}][qty]"
                        class="form-control assign-qty"
-                       min="1"
+                       min="${isDecimal ? '0.001' : '1'}"
+                       step="${isDecimal ? '0.001' : '1'}"
                        value="${remainingQty > 0 ? remainingQty : ''}"
                        required>
             </td>
@@ -309,14 +315,14 @@ $(document).on('click', '.add-stock-row', function() {
             });
 
             function updateRemainingQty(panel) {
-                const requested = parseInt(panel.find('.label-info').text()) || 0;
+                const requested = r3(panel.find('.label-info').first().text());
                 let totalAssigned = 0;
 
                 panel.find('.assign-qty').each(function() {
-                    totalAssigned += parseInt($(this).val()) || 0;
+                    totalAssigned += r3($(this).val());
                 });
 
-                const remaining = requested - totalAssigned;
+                const remaining = r3(requested - totalAssigned);
                 const remainingLabel = panel.find('.remaining-qty');
 
                 remainingLabel.text(remaining);
@@ -334,7 +340,7 @@ $(document).on('click', '.add-stock-row', function() {
                 let hasError = false;
 
                 $('.item-panel').each(function() {
-                    const remaining = parseInt($(this).find('.remaining-qty').text());
+                    const remaining = r3($(this).find('.remaining-qty').text());
                     if (remaining < 0) {
                         hasError = true;
                         Swal.fire({

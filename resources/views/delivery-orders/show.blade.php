@@ -106,12 +106,12 @@
                                         <td>{{ $item->product->name }}</td>
                                         <td>{{ $item->sku ?? '-' }}</td>
                                         <td>{{ $item->expired_at ? $item->expired_at->format('d-m-Y') : '-' }}</td>
-                                        <td class="text-center">{{ $item->qty }}</td>
+                                        <td class="text-center">@qty($item->qty)</td>
                                         <td class="text-center">
                                             @if($item->qty_sent !== null)
-                                                <strong>{{ $item->qty_sent }}</strong>
+                                                <strong>@qty($item->qty_sent)</strong>
                                                 @if($item->qty_sent < $item->qty)
-                                                    <span class="label label-warning">-{{ $item->qty - $item->qty_sent }}</span>
+                                                    <span class="label label-warning">-@qty($item->qty - $item->qty_sent)</span>
                                                 @endif
                                             @else
                                                 <span class="text-muted">—</span>

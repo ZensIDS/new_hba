@@ -18,6 +18,9 @@ class CartUserController extends Controller
 
     public function addToCart(Request $request)
     {
+        // Marketplace menjual per satuan utuh; qty pecahan (kg desimal) hanya untuk kasir/gudang.
+        $request->validate(['quantity' => 'required|integer|min:1']);
+
         $product = Product::find($request->id);
         $cartItem = Cart::session(auth()->id())->get($product->id);
         $cartQuantity = $cartItem ? $cartItem->quantity : 0;
@@ -25,7 +28,7 @@ class CartUserController extends Controller
             $product->stocks()
             // ->where('created_at', '<=', now())
             // ->where('expired_at', '>=', now())
-                ->sum('qty') >= $request->quantity + $cartQuantity
+                ->sum('qty') + \App\Support\Qty::EPSILON >= $request->quantity + $cartQuantity
         ) {
             try {
                 Cart::session(auth()->id())->add([
@@ -48,12 +51,14 @@ class CartUserController extends Controller
 
     public function updateCart(Request $request)
     {
+        $request->validate(['quantity' => 'required|integer|min:1']);
+
         $product = Product::find($request->id);
         if (
             $product->stocks()
             // ->where('created_at', '<=', now())
             // ->where('expired_at', '>=', now())
-                ->sum('qty') >= $request->quantity
+                ->sum('qty') + \App\Support\Qty::EPSILON >= $request->quantity
         ) {
             Cart::session(auth()->id())->update($request->id, [
                 'quantity' => [

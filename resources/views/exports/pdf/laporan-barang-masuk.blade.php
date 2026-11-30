@@ -36,7 +36,7 @@
                     <td>{{ $m->product?->name ?? '-' }}</td>
                     <td>{{ $m->batch }}</td>
                     @php $k = $m->product?->konversiDisplay($m->qty_in ?? 0); @endphp
-                    <td class="tc">{{ $m->qty_in . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($m->qty_in) . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
                     <td class="tc">{{ $m->product?->satuan ?? 'PCS' }}</td>
                     <td>{{ $m->notes }}</td>
                 </tr>

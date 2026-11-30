@@ -87,11 +87,11 @@
                                                 @foreach ($value->displayItems() as $item)
                                                     <tr>
                                                         <td>{{ $item->serial_number ? $item->serial_number : $item->product?->code }} - {{ $item->product?->name ?? '(produk dihapus)' }}</td>
-                                                        <td>{{ $item->qty }}</td>
+                                                        <td>@qty($item->qty)</td>
                                                         <td>@currency($item->price)</td>
-                                                        <td>@currency($item->subtotal ?? ($item->qty * $item->price))</td>
+                                                        <td>@currency($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price))</td>
                                                     </tr>
-                                                    @php $totalCost += $item->subtotal ?? ($item->qty * $item->price); @endphp
+                                                    @php $totalCost += $item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price); @endphp
                                                 @endforeach
                                                 <tr>
                                                     <th>Disc Toko : @currency($value->discount_total ?? $value->discount)</th>

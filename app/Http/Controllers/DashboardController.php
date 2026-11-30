@@ -110,12 +110,12 @@ class DashboardController extends Controller
 
                 return $product;
             })
-            ->filter(fn ($p) => $p->current_stock <= $p->effective_min)
+            ->filter(fn ($p) => \App\Support\Qty::lte($p->current_stock, $p->effective_min))
             ->sortByDesc('deficit')
             ->values();
 
         // Stat cards
-        $totalStock        = (int) Stock::sum('qty');
+        $totalStock        = \App\Support\Qty::normalize(Stock::sum('qty'));
         $pendingOrdersCount = RequestOrder::where('status', 'pending')->count();
         $deliveredCount    = DeliveryOrder::where('status', 'delivered')->count();
         $refundCount       = RefundPembelian::count();
@@ -181,7 +181,7 @@ class DashboardController extends Controller
             'isStaffOutletDashboard' => false,
             ...$salesOptions,
             'products'           => Product::count(),
-            'stocks'             => Stock::sum('qty'),
+            'stocks'             => \App\Support\Qty::normalize(Stock::sum('qty')),
             'penjualans'         => Penjualan::count(),
             'pembelianTerkirim'  => Pembelian::where('is_published', true)->count(),
             'totalRevenue'       => 0,

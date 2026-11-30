@@ -292,15 +292,7 @@ abstract class BaseReportExport implements FromCollection, WithHeadings, WithTit
             case 'dec':
                 return '#,##0.00;-#,##0.00;0.00';
             case 'qty':
-                // Desimal hanya ditampilkan bila datanya memang berdesimal.
-                foreach ($this->prepared() as $row) {
-                    $v = $row[$index] ?? null;
-                    if (is_numeric($v) && floor((float) $v) != (float) $v) {
-                        return '#,##0.00;-#,##0.00;0';
-                    }
-                }
-
-                return '#,##0;-#,##0;0';
+                return $this->qtyFormat($index);
             case 'date':
                 return 'dd/mm/yyyy';
             case 'datetime':
@@ -311,6 +303,40 @@ abstract class BaseReportExport implements FromCollection, WithHeadings, WithTit
             default:
                 return 'General';
         }
+    }
+
+    /**
+     * Format kolom qty: jumlah desimal mengikuti data kolom (0 sampai 3), jadi 1,25 tidak
+     * tampil 1,3 dan kolom bulat tetap tanpa desimal. Nilai di sel tetap angka asli.
+     */
+    protected function qtyFormat(int $index, bool $signed = false): string
+    {
+        $decimals = 0;
+
+        foreach ($this->prepared() as $row) {
+            $v = $row[$index] ?? null;
+
+            if (! is_numeric($v)) {
+                continue;
+            }
+
+            $v = round((float) $v, 3);
+
+            for ($d = $decimals; $d < 3; $d++) {
+                if (abs($v - round($v, $d)) < 0.0000001) {
+                    break;
+                }
+                $decimals = $d + 1;
+            }
+
+            if ($decimals >= 3) {
+                break;
+            }
+        }
+
+        $pattern = '#,##0'.($decimals > 0 ? '.'.str_repeat('0', $decimals) : '');
+
+        return ($signed ? '+' : '').$pattern.';-'.$pattern.';0';
     }
 
     protected function decorate(Worksheet $sheet): void

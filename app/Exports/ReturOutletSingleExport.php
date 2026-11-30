@@ -56,7 +56,7 @@ class ReturOutletSingleExport implements FromCollection, WithHeadings, WithMappi
             $item->stock?->expired_at
                 ? Carbon::parse($item->stock->expired_at)->isoFormat('DD MMMM YYYY')
                 : '-',
-            $item->qty.($k && $k !== '-' ? " ({$k})" : ''),
+            \App\Support\Qty::format($item->qty).($k && $k !== '-' ? " ({$k})" : ''),
             $item->product->satuan ?? 'PCS',
             $item->alasan,
         ];

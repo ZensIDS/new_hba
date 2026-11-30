@@ -82,7 +82,7 @@
                         @if ($isVoucher)
                             {{ $redemptionCount }}/{{ $voucherCount }} pemakaian
                         @else
-                            {{ $campaign->used_qty }}{{ $campaign->quota_qty ? '/'.$campaign->quota_qty : '' }} pemakaian
+                            @qty($campaign->used_qty){{ $campaign->quota_qty ? '/'.\App\Support\Qty::format($campaign->quota_qty) : '' }} pemakaian
                         @endif
                     </td>
                     <td>{{ $campaign->start_at?->format('d/m/Y H:i') ?? '—' }}<br>{{ $campaign->end_at?->format('d/m/Y H:i') ?? '—' }}</td>

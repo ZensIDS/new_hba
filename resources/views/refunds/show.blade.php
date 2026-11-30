@@ -56,7 +56,7 @@
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
                                     <td>{{ $value->product->name }}</td>
-                                    <td>{{ $value->qty }}</td>
+                                    <td>@qty($value->qty)</td>
                                     <td>{{ $value->alasan }}</td>
                                 </tr>
                             @endforeach

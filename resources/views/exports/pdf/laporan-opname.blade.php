@@ -31,7 +31,7 @@
         <tbody>
             @forelse($adjustments as $i => $adj)
                 @php
-                    $selisih = ($adj->physical_qty ?? 0) - ($adj->system_qty ?? ($adj->stock?->qty ?? 0));
+                    $selisih = \App\Support\Qty::normalize(($adj->physical_qty ?? 0) - ($adj->system_qty ?? ($adj->stock?->qty ?? 0)));
                 @endphp
                 <tr class="{{ $i % 2 == 1 ? 'alt' : '' }}">
                     <td class="tc">{{ $i + 1 }}</td>
@@ -44,16 +44,16 @@
                     <td class="tc">{{ $adj->product?->satuan ?? 'PCS' }}</td>
                     <td class="tc">
                         @php $sysQty = $adj->system_qty ?? ($adj->stock?->qty ?? 0); $k = $adj->product?->konversiDisplay($sysQty); @endphp
-                        {{ $sysQty }}@if($k && $k !== '-') <br><small>({{ $k }})</small>@endif
+                        {{ \App\Support\Qty::format($sysQty) }}@if($k && $k !== '-') <br><small>({{ $k }})</small>@endif
                     </td>
                     <td class="tc">
                         @php $physQty = $adj->physical_qty ?? 0; $k = $adj->product?->konversiDisplay($physQty); @endphp
-                        {{ $physQty }}@if($k && $k !== '-') <br><small>({{ $k }})</small>@endif
+                        {{ \App\Support\Qty::format($physQty) }}@if($k && $k !== '-') <br><small>({{ $k }})</small>@endif
                     </td>
-                    <td class="tc">{{ ($selisih >= 0 ? '+' : '') . $selisih }}</td>
+                    <td class="tc">{{ ($selisih >= 0 ? '+' : '') . \App\Support\Qty::format($selisih) }}</td>
                     <td class="tc">
                         @php $adjQty = $adj->qty_adjustment ?? $selisih; $k = $adj->product?->konversiDisplay(abs($adjQty)); @endphp
-                        {{ $adjQty }}@if($k && $k !== '-') <br><small>({{ $k }})</small>@endif
+                        {{ \App\Support\Qty::format($adjQty) }}@if($k && $k !== '-') <br><small>({{ $k }})</small>@endif
                     </td>
                     <td>{{ $adj->reason ?? '-' }}</td>
                     <td class="tc">{{ ucfirst($adj->status ?? '-') }}</td>

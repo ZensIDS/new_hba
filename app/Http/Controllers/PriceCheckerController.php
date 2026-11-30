@@ -244,7 +244,7 @@ class PriceCheckerController extends Controller
         }
 
         if ($promotion->quota_qty !== null) {
-            $remaining = max(0, (int) $promotion->quota_qty - (int) $promotion->used_qty);
+            $remaining = max(0.0, \App\Support\Qty::normalize((float) $promotion->quota_qty - (float) $promotion->used_qty));
             $limits[] = 'Sisa kuota '.$this->number($remaining).' dari '.$this->number($promotion->quota_qty);
         }
 
@@ -329,10 +329,6 @@ class PriceCheckerController extends Controller
 
     private function number(float|int|null $amount): string
     {
-        $amount = (float) ($amount ?? 0);
-
-        return fmod($amount, 1) === 0.0
-            ? number_format($amount, 0, ',', '.')
-            : number_format($amount, 2, ',', '.');
+        return \App\Support\Qty::format($amount);
     }
 }

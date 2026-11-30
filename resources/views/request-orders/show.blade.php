@@ -112,12 +112,12 @@
                                         <td>{{ $item->product->name }}</td>
                                         <td><small class="text-muted">{{ $stock->sku ?? 'N/A' }}</small></td>
                                         <td>
-                                            {{ $item->qty_requested }}
+                                            @qty($item->qty_requested)
                                             @if ($item->product->konversi_qty && $item->product->satuan_besar)
                                                 <br><small class="text-muted">{{ $item->product->konversiDisplay($item->qty_requested) }}</small>
                                             @endif
                                         </td>
-                                        <td>{{ $item->qty_approved }}</td>
+                                        <td>@qty($item->qty_approved)</td>
                                         <td>
                                             @if ($item->item_status === 'approved')
                                                 <span class="label label-success">Approved</span>

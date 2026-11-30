@@ -420,10 +420,10 @@ class LaporanController extends Controller
                     'supplier' => $p->supplier?->name ?? '-',
                     'kode_barang' => $pp->product?->code ?? '-',
                     'nama_barang' => $pp->product?->name ?? '-',
-                    'qty' => $pp->qty . ($kQty && $kQty !== '-' ? " ({$kQty})" : ''),
+                    'qty' => \App\Support\Qty::format($pp->qty) . ($kQty && $kQty !== '-' ? " ({$kQty})" : ''),
                     'satuan' => $pp->product?->satuan ?? 'PCS',
                     'harga_total' => $pp->subtotal,
-                    'qty_diterima' => $qtyRcv . ($kRcv && $kRcv !== '-' ? " ({$kRcv})" : ''),
+                    'qty_diterima' => \App\Support\Qty::format($qtyRcv) . ($kRcv && $kRcv !== '-' ? " ({$kRcv})" : ''),
                     'status' => ucfirst($p->status ?? '-'),
                     'keterangan' => '',
                 ];
@@ -455,7 +455,7 @@ class LaporanController extends Controller
                     'outlet' => $ro->owner?->name ?? '-',
                     'kode_barang' => $item->product?->code ?? '-',
                     'nama_barang' => $item->product?->name ?? '-',
-                    'qty' => $item->qty_requested . ($k && $k !== '-' ? " ({$k})" : ''),
+                    'qty' => \App\Support\Qty::format($item->qty_requested) . ($k && $k !== '-' ? " ({$k})" : ''),
                     'satuan' => $item->product?->satuan ?? 'PCS',
                     'status' => ucfirst($ro->status ?? '-'),
                     'kode_po' => '-',
@@ -541,7 +541,12 @@ class LaporanController extends Controller
             ->orderByDesc('active_from')->orderByDesc('id')
             ->get()->keyBy('product_id');
 
-        return Pdf::loadView('exports.pdf.laporan-stok', compact('stocks', 'settings', 'activeAdjs'))
+        // Total stok fisik per produk = SUM(stocks.qty) semua batch (sama dengan Excel Stok Gudang).
+        $productTotals = Stock::selectRaw('product_id, SUM(qty) as total_qty')
+            ->groupBy('product_id')
+            ->pluck('total_qty', 'product_id');
+
+        return Pdf::loadView('exports.pdf.laporan-stok', compact('stocks', 'settings', 'activeAdjs', 'productTotals'))
             ->setPaper('a4', 'landscape')->stream('Laporan_Stok_Barang.pdf');
     }
 
@@ -616,7 +621,7 @@ class LaporanController extends Controller
                     'kode_barang' => $item->product?->code ?? '-',
                     'nama_barang' => $item->product?->name ?? '-',
                     'batch' => $item->sku ?? '-',
-                    'qty_kirim' => $item->qty . ($k && $k !== '-' ? " ({$k})" : ''),
+                    'qty_kirim' => \App\Support\Qty::format($item->qty) . ($k && $k !== '-' ? " ({$k})" : ''),
                     'satuan' => $item->product?->satuan ?? 'PCS',
                     'status' => ucfirst($do->status ?? '-'),
                     'keterangan' => '',
@@ -652,9 +657,9 @@ class LaporanController extends Controller
                     'kode_barang' => $item->product?->code ?? '-',
                     'nama_barang' => $item->product?->name ?? '-',
                     'lokasi' => $item->location ?? '-',
-                    'qty_order' => $item->qty_to_pick . ($kOrd && $kOrd !== '-' ? " ({$kOrd})" : ''),
-                    'qty_pick'  => $item->qty_picked . ($kPick && $kPick !== '-' ? " ({$kPick})" : ''),
-                    'qty_pack'  => $item->qty_picked . ($kPick && $kPick !== '-' ? " ({$kPick})" : ''),
+                    'qty_order' => \App\Support\Qty::format($item->qty_to_pick) . ($kOrd && $kOrd !== '-' ? " ({$kOrd})" : ''),
+                    'qty_pick'  => \App\Support\Qty::format($item->qty_picked) . ($kPick && $kPick !== '-' ? " ({$kPick})" : ''),
+                    'qty_pack'  => \App\Support\Qty::format($item->qty_picked) . ($kPick && $kPick !== '-' ? " ({$kPick})" : ''),
                     'status' => ucfirst($pk->status ?? '-'),
                     'picker' => $pk->picker?->name ?? '-',
                     'packer' => '-',
@@ -720,7 +725,7 @@ class LaporanController extends Controller
                     'supplier' => $p->supplier?->name ?? '-',
                     'kode_barang' => $pp->product?->code ?? '-',
                     'nama_barang' => $pp->product?->name ?? '-',
-                    'qty' => $pp->qty . ($k && $k !== '-' ? " ({$k})" : ''),
+                    'qty' => \App\Support\Qty::format($pp->qty) . ($k && $k !== '-' ? " ({$k})" : ''),
                     'satuan' => $pp->product?->satuan ?? 'PCS',
                     'harga_satuan' => $pp->harga_beli,
                     'total_harga' => $pp->subtotal,
@@ -785,33 +790,32 @@ class LaporanController extends Controller
             ->orderBy('code')
             ->get()
             ->map(function ($p) use ($movementStats, $activeAdjs) {
-            $s = (object) ['product_id' => $p->id, 'product' => $p, 'qty' => (int) ($p->stock_qty ?? 0)];
+            $s = (object) ['product_id' => $p->id, 'product' => $p, 'qty' => \App\Support\Qty::normalize($p->stock_qty ?? 0)];
             $stat       = $movementStats[$s->product_id] ?? null;
-            $totalOut   = (int) ($stat?->total_out ?? 0);
+            $totalOut   = \App\Support\Qty::normalize($stat?->total_out ?? 0);
             $months     = max(1, (int) \Carbon\Carbon::parse($stat?->first_date ?? now())->diffInMonths(now()) + 1);
             $avgKeluar  = round($totalOut / $months, 1);
             $hariTanpa  = $stat ? now()->diffInDays(\Carbon\Carbon::parse($stat->last_date)) : 0;
             $baseMin    = $s->product?->min_stock ?? 0;
             $adj        = $activeAdjs->get($s->product_id);
-            $minStok    = $adj
-                ? (int) ceil($baseMin * (1 + $adj->adjustment_percentage / 100))
-                : (int) $baseMin;
-            $qty        = $s->qty ?? 0;
-            $qtyReorder = $qty <= $minStok ? max(0, $minStok * 2 - $qty) : 0;
+            $minStok    = Product::applyMinAdjustment($baseMin, $adj?->adjustment_percentage);
+            $qty        = \App\Support\Qty::normalize($s->qty ?? 0);
+            $habisMin   = \App\Support\Qty::lte($qty, $minStok);
+            $qtyReorder = $habisMin ? max(0, \App\Support\Qty::normalize($minStok * 2 - $qty)) : 0;
             $kStok      = $s->product?->konversiDisplay($qty) ?? '-';
             $kReorder   = $s->product?->konversiDisplay($qtyReorder) ?? '-';
 
             return [
                 'kode_barang'   => $s->product?->code ?? '-',
                 'nama_barang'   => $s->product?->name ?? '-',
-                'stok'          => $qty . ($kStok && $kStok !== '-' ? " ({$kStok})" : ''),
+                'stok'          => \App\Support\Qty::format($qty) . ($kStok && $kStok !== '-' ? " ({$kStok})" : ''),
                 'avg_keluar'    => $avgKeluar,
                 'hari_tanpa'    => $hariTanpa,
                 'kategori'      => $avgKeluar >= 10 ? 'Fast Moving' : ($avgKeluar >= 3 ? 'Medium Moving' : 'Slow Moving'),
-                'status_stok'   => $qty > $minStok ? 'Aman' : ($qty > 0 ? 'Kritis' : 'Habis'),
+                'status_stok'   => ! $habisMin ? 'Aman' : ($qty > \App\Support\Qty::EPSILON ? 'Kritis' : 'Habis'),
                 'min_stok'      => $minStok,
-                'saran_reorder' => $qty <= $minStok ? 'Ya' : 'Tidak',
-                'qty_reorder'   => $qty <= $minStok ? ($qtyReorder . ($kReorder && $kReorder !== '-' ? " ({$kReorder})" : '')) : 0,
+                'saran_reorder' => $habisMin ? 'Ya' : 'Tidak',
+                'qty_reorder'   => $habisMin ? (\App\Support\Qty::format($qtyReorder) . ($kReorder && $kReorder !== '-' ? " ({$kReorder})" : '')) : 0,
                 'keterangan'    => '',
             ];
         })->values()->all();

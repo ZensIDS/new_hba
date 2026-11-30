@@ -80,9 +80,9 @@
                                         <td>{{ $item->product->name }}</td>
                                         <td>{{ $item->location ?? $item->product?->lokasi }}</td>
                                         <td>{{ $item->sku ?? '-' }}</td>
-                                        <td>{{ $item->qty_to_pick }}</td>
+                                        <td>@qty($item->qty_to_pick)</td>
                                         <td>{{ $item->product?->konversiDisplay($item->qty_to_pick) ?? '-' }}</td>
-                                        <td>{{ $item->qty_picked }}</td>
+                                        <td>@qty($item->qty_picked)</td>
                                         <td>
                                             @if ($item->is_picked)
                                                 <span class="label label-success">✓ Picked</span>

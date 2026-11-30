@@ -61,7 +61,7 @@
                 <tr>
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ $stock->product->name }}</td>
-                    <td>{{ $stock->qty }}</td>
+                    <td>@qty($stock->qty)</td>
                     {{-- <td>@currency($stock->subtotal)</td> --}}
                     <td>@currency($stock->product->harga_jual)</td>
                     {{-- <td>{{ $stock->expired_at->format('h:i a / d-M-Y') }}</td> --}}

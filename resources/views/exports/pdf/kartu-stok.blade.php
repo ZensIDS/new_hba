@@ -71,7 +71,7 @@
                 <td class="tc">{{ $t['sku'] }}</td>
                 @foreach (['stok_awal', 'masuk', 'keluar', 'stok_akhir'] as $col)
                     <td class="tr">
-                        @if ($col === 'stok_akhir')<strong>{{ $t[$col] }}</strong>@else{{ $t[$col] }}@endif
+                        @if ($col === 'stok_akhir')<strong>{{ \App\Support\Qty::format($t[$col]) }}</strong>@else{{ \App\Support\Qty::format($t[$col]) }}@endif
                         @php $k = $product->konversiDisplay($t[$col]); @endphp
                         @if ($k !== '-') <br><small>({{ $k }})</small>@endif
                     </td>
@@ -108,18 +108,18 @@
         @foreach ($summary['breakdown'] as $b)
             <tr>
                 <td>{{ $b['sku'] }}</td>
-                <td class="tr">{{ $b['qty'] }}</td>
-                <td class="tr">{{ $b['qty_reserved'] }}</td>
+                <td class="tr">{{ \App\Support\Qty::format($b['qty']) }}</td>
+                <td class="tr">{{ \App\Support\Qty::format($b['qty_reserved']) }}</td>
                 <td class="tr">{{ $b['saldo_kartu'] }}</td>
-                <td class="tr"><strong>{{ ($b['selisih'] > 0 ? '+' : '') . $b['selisih'] }}</strong></td>
+                <td class="tr"><strong>{{ ($b['selisih'] > 0 ? '+' : '') . \App\Support\Qty::format($b['selisih']) }}</strong></td>
             </tr>
         @endforeach
         <tr>
             <td><strong>TOTAL</strong></td>
-            <td class="tr"><strong>{{ $summary['total_qty'] }}</strong></td>
+            <td class="tr"><strong>{{ \App\Support\Qty::format($summary['total_qty']) }}</strong></td>
             <td class="tr"><strong>{{ $summary['total_reserved'] }}</strong></td>
             <td class="tr"><strong>{{ $summary['total_saldo_kartu'] }}</strong></td>
-            <td class="tr"><strong>{{ ($summary['total_selisih'] > 0 ? '+' : '') . $summary['total_selisih'] }}</strong></td>
+            <td class="tr"><strong>{{ ($summary['total_selisih'] > 0 ? '+' : '') . \App\Support\Qty::format($summary['total_selisih']) }}</strong></td>
         </tr>
     </tbody>
 </table>
@@ -140,7 +140,7 @@
     <tr>
         <td class="label">Stok Fisik (Gudang)</td>
         <td class="colon">:</td>
-        <td colspan="4"><strong>{{ $summary['total_qty'] }}</strong></td>
+        <td colspan="4"><strong>{{ \App\Support\Qty::format($summary['total_qty']) }}</strong></td>
     </tr>
     <tr>
         <td class="label">Nilai Persediaan</td>

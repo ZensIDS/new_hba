@@ -66,10 +66,7 @@
                             </div>
                             <div class="left">
                                 <span>Only:</span>
-                                <span>{{ $product->stocks()
-                                // ->where('created_at', '<=', now())
-                                // ->where('expired_at', '>=', now())
-                                ->sum('qty'); }}</span>
+                                <span>@qty($product->stocks()->sum('qty'))</span>
                             </div>
                             <div class="left">
                                 <span>Weight:</span>
@@ -282,4 +279,4 @@
     </div>
 </div>
 <!-- Single-Product-Full-Width-Page /- -->
-@endsection
+@endsection`

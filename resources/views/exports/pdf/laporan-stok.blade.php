@@ -33,10 +33,10 @@
                 @php
                     $baseMin    = $s->product?->min_stock ?? 0;
                     $adj        = $activeAdjs->get($s->product_id);
-                    $minStok    = $adj ? (int) ceil($baseMin * (1 + $adj->adjustment_percentage / 100)) : (int) $baseMin;
-                    $totalQty   = (int) ($productTotals[$s->product_id] ?? 0);
-                    $selisih    = $totalQty - $minStok;
-                    $statusStok = $totalQty > $minStok ? 'Aman' : ($totalQty > 0 ? 'Kritis' : 'Habis');
+                    $minStok    = \App\Models\Product::applyMinAdjustment($baseMin, $adj?->adjustment_percentage);
+                    $totalQty   = \App\Support\Qty::normalize($productTotals[$s->product_id] ?? 0);
+                    $selisih    = \App\Support\Qty::normalize($totalQty - $minStok);
+                    $statusStok = ! \App\Support\Qty::lte($totalQty, $minStok) ? 'Aman' : ($totalQty > \App\Support\Qty::EPSILON ? 'Kritis' : 'Habis');
                     $statusExp =
                         $s->expired_at && \Carbon\Carbon::parse($s->expired_at)->isPast() ? 'Expired' : 'Belum Expired';
                 @endphp
@@ -51,11 +51,11 @@
                     <td>{{ $s->product?->category?->name ?? '-' }}</td>
                     <td class="tc">{{ $s->product?->satuan ?? 'PCS' }}</td>
                     @php $k = $s->product?->konversiDisplay($s->qty ?? 0); @endphp
-                    <td class="tc">{{ ($s->qty ?? 0) . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($s->qty ?? 0) . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
                     @php $kt = $s->product?->konversiDisplay($totalQty); @endphp
-                    <td class="tc">{{ $totalQty . ($kt && $kt !== '-' ? " ({$kt})" : '') }}</td>
-                    <td class="tc">{{ $minStok }}</td>
-                    <td class="tc">{{ ($selisih >= 0 ? '+' : '') . $selisih }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($totalQty) . ($kt && $kt !== '-' ? " ({$kt})" : '') }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($minStok) }}</td>
+                    <td class="tc">{{ ($selisih >= 0 ? '+' : '') . \App\Support\Qty::format($selisih) }}</td>
                     <td class="tc">{{ $statusStok }}</td>
                     <td class="tc">{{ $s->expired_at ? $statusExp : '-' }}</td>
                     <td>{{ $s->location ?? '-' }}</td>

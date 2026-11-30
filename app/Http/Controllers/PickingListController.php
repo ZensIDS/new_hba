@@ -6,6 +6,7 @@ use App\Models\Outlet;
 use App\Models\PickingList;
 use App\Models\PickingListItem;
 use App\Models\RequestOrder;
+use App\Support\Qty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -61,7 +62,7 @@ class PickingListController extends Controller
                     'picking_list_id' => $pickingList->id,
                     'product_id' => $item->product_id,
                     'stock_id' => $item->stock->id,
-                    'qty_to_pick' => min($item->qty_approved, $item->stock->qty_reserved),
+                    'qty_to_pick' => Qty::normalize(min($item->qty_approved, $item->stock->qty_reserved)),
                     'location' => $item->stock->product->lokasi,
                     'sku' => $item->stock->sku,
                 ]);
@@ -136,13 +137,15 @@ class PickingListController extends Controller
 
     public function updateItem(Request $request, PickingListItem $item)
     {
+        // Qty boleh koma ("1,25"); produk non-desimal harus bulat, produk desimal maks. 3 angka di belakang koma.
+        $request->merge(['qty_picked' => Qty::parse($request->input('qty_picked')) ?? $request->input('qty_picked')]);
         $validator = Validator::make($request->all(), [
-            'qty_picked' => 'required|integer|min:0|max:'.$item->qty_to_pick,
+            'qty_picked' => ['required', 'numeric', 'min:0', 'max:'.Qty::normalize($item->qty_to_pick), Qty::rule((bool) $item->product?->allowsDecimalQty(), 'Jumlah yang diambil')],
         ], [
             'qty_picked.required' => 'Jumlah yang diambil harus diisi.',
-            'qty_picked.integer'  => 'Jumlah yang diambil harus berupa angka.',
+            'qty_picked.numeric'  => 'Jumlah yang diambil harus berupa angka.',
             'qty_picked.min'      => 'Jumlah yang diambil minimal 0.',
-            'qty_picked.max'      => 'Jumlah yang diambil tidak boleh melebihi '.$item->qty_to_pick.'.',
+            'qty_picked.max'      => 'Jumlah yang diambil tidak boleh melebihi '.Qty::format($item->qty_to_pick).'.',
         ]);
 
         if ($validator->fails()) {
@@ -163,9 +166,10 @@ class PickingListController extends Controller
             return back()->with('toast_error', $msg);
         }
 
+        $pickedQty = Qty::normalize($request->qty_picked);
         $item->update([
-            'qty_picked' => $request->qty_picked,
-            'is_picked'  => $request->qty_picked == $item->qty_to_pick,
+            'qty_picked' => $pickedQty,
+            'is_picked'  => Qty::eq($pickedQty, $item->qty_to_pick),
         ]);
 
         if ($request->wantsJson()) {
@@ -200,13 +204,22 @@ class PickingListController extends Controller
 
     public function bulkUpdate(Request $request, PickingList $pickingList)
     {
+        $bulkItems = $request->input('items');
+        if (is_array($bulkItems)) {
+            foreach ($bulkItems as $key => $row) {
+                if (is_array($row) && array_key_exists('qty_picked', $row)) {
+                    $bulkItems[$key]['qty_picked'] = Qty::parse($row['qty_picked']) ?? $row['qty_picked'];
+                }
+            }
+            $request->merge(['items' => $bulkItems]);
+        }
         $validator = Validator::make($request->all(), [
             'items'              => 'required|array',
-            'items.*.qty_picked' => 'required|integer|min:0',
+            'items.*.qty_picked' => 'required|numeric|min:0',
         ], [
             'items.required'              => 'Item harus diisi.',
             'items.*.qty_picked.required' => 'Jumlah yang diambil harus diisi.',
-            'items.*.qty_picked.integer'  => 'Jumlah yang diambil harus berupa angka.',
+            'items.*.qty_picked.numeric'  => 'Jumlah yang diambil harus berupa angka.',
             'items.*.qty_picked.min'      => 'Jumlah yang diambil minimal 0.',
         ]);
 
@@ -230,17 +243,28 @@ class PickingListController extends Controller
         foreach ($request->items as $itemId => $data) {
             if (! isset($items[$itemId])) { continue; }
             $item = $items[$itemId];
-            $qty  = (int) $data['qty_picked'];
+            $qty  = Qty::normalize($data['qty_picked']);
 
-            if ($qty > $item->qty_to_pick) {
-                $errors[$itemId] = "Qty picked untuk {$item->product->name} melebihi maksimal ({$item->qty_to_pick})";
+            if (! $item->product?->allowsDecimalQty() && ! Qty::isWhole($qty)) {
+                $errors[$itemId] = "Qty picked untuk {$item->product->name} harus bilangan bulat (produk ini tidak boleh qty desimal)";
+
+                continue;
+            }
+            if (Qty::hasTooManyDecimals($qty)) {
+                $errors[$itemId] = "Qty picked untuk {$item->product->name} maksimal 3 angka di belakang koma";
+
+                continue;
+            }
+
+            if (! Qty::gte($item->qty_to_pick, $qty)) {
+                $errors[$itemId] = "Qty picked untuk {$item->product->name} melebihi maksimal (" . Qty::format($item->qty_to_pick) . ")";
 
                 continue;
             }
 
             $item->update([
                 'qty_picked' => $qty,
-                'is_picked'  => $qty == $item->qty_to_pick,
+                'is_picked'  => Qty::eq($qty, $item->qty_to_pick),
             ]);
             $updated[$itemId] = ['is_picked' => (bool) $item->is_picked];
         }

@@ -54,7 +54,7 @@
                                             @foreach ($value->items as $item)
                                                 <li>
                                                     <small>
-                                                        {{ $item->product?->code }} | {{ $item->product?->name }} × {{ $item->qty_to_pick }}
+                                                        {{ $item->product?->code }} | {{ $item->product?->name }} × @qty($item->qty_to_pick)
                                                         @php $k = $item->product?->konversiDisplay($item->qty_to_pick); @endphp
                                                         @if($k && $k !== '-')
                                                             <span class="label label-info">{{ $k }}</span>

@@ -56,7 +56,7 @@
                                                             <td>{{ $item->product?->name }}</td>
                                                             <td>{{ $item->product?->unit }}</td>
                                                             <td>Rp.{{ number_format($item->harga_beli, 0, ',', '.') }}</td>
-                                                            <td>{{ $item->qty }}</td>
+                                                            <td>@qty($item->qty)</td>
                                                             <td>Rp.{{ number_format($item->subtotal, 0, ',', '.') }}</td>
                                                         </tr>
                                                     @endforeach

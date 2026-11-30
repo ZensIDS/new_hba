@@ -61,9 +61,10 @@ class StockOpnameExport implements FromCollection, WithHeadings, WithMapping, Wi
         static $no = 0;
         $no++;
 
-        $systemQty   = $item->system_qty ?? 0;
-        $physicalQty = $item->physical_qty ?? 0;
-        $selisih     = $physicalQty - $systemQty;
+        $systemQty   = \App\Support\Qty::normalize($item->system_qty ?? 0);
+        $physicalQty = \App\Support\Qty::normalize($item->physical_qty ?? 0);
+        $selisih     = \App\Support\Qty::normalize($physicalQty - $systemQty);
+        $adjustQty   = \App\Support\Qty::normalize($item->quantity ?? 0);
         $konvDisplay = $item->product->konversiDisplay($systemQty);
 
         return [
@@ -75,10 +76,10 @@ class StockOpnameExport implements FromCollection, WithHeadings, WithMapping, Wi
                 ? Carbon::parse($item->stock->expired_at)->format('d/m/Y')
                 : '-',
             $item->product->satuan ?? 'PCS',
-            $systemQty.($konvDisplay && $konvDisplay !== '-' ? " ({$konvDisplay})" : ''),
+            \App\Support\Qty::format($systemQty).($konvDisplay && $konvDisplay !== '-' ? " ({$konvDisplay})" : ''),
             $physicalQty,
-            ($selisih >= 0 ? '+' : '').$selisih,
-            ($item->quantity >= 0 ? '+' : '').$item->quantity,
+            ($selisih >= 0 ? '+' : '').\App\Support\Qty::format($selisih),
+            ($adjustQty >= 0 ? '+' : '').\App\Support\Qty::format($adjustQty),
             $item->reason ?? '-',
             $item->status ?? 'Selesai',
             $item->keterangan ?? '-',

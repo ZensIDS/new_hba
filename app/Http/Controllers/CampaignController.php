@@ -62,7 +62,7 @@ class CampaignController extends Controller
             }
             $bonusRows = $campaign->bonuses->map(fn ($bonus) => [
                 'name' => $bonus->name,
-                'qty' => $bonus->qty,
+                'qty' => \App\Support\Qty::plain($bonus->qty),
             ])->all();
             $campaignType = $campaign->type;
         }

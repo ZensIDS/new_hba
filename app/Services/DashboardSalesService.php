@@ -392,7 +392,7 @@ class DashboardSalesService
             ->map(fn ($r) => [
                 'nama'  => $r->nama,
                 'kode'  => $r->kode,
-                'qty'   => (int) $r->qty,
+                'qty'   => \App\Support\Qty::normalize($r->qty),
                 'omzet' => (float) $r->omzet,
             ])->all();
     }

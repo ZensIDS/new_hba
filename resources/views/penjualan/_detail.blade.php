@@ -2,7 +2,7 @@
 @php
     $totalCost = 0;
     foreach ($penjualan->displayItems() as $it) {
-        $totalCost += $it->subtotal ?? ($it->qty * $it->price);
+        $totalCost += $it->subtotal ?? \App\Support\Qty::money($it->qty, $it->price);
     }
     $discount = $penjualan->discount_total ?? $penjualan->discount ?? 0;
     $grand = $penjualan->grand_total ?? ($totalCost - ($penjualan->discount ?? 0) - ($penjualan->voucher?->value ?? 0));
@@ -23,9 +23,9 @@
                     @forelse ($penjualan->displayItems() as $item)
                         <tr>
                             <td>{{ $item->serial_number ?: $item->product?->code }} - {{ $item->product?->name ?? '(produk dihapus)' }}</td>
-                            <td class="text-right">{{ $item->qty }}</td>
+                            <td class="text-right">@qty($item->qty)</td>
                             <td class="text-right">@currency($item->price)</td>
-                            <td class="text-right">@currency($item->subtotal ?? ($item->qty * $item->price))</td>
+                            <td class="text-right">@currency($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price))</td>
                         </tr>
                     @empty
                         <tr><td colspan="4" class="text-center text-muted">Tidak ada item.</td></tr>

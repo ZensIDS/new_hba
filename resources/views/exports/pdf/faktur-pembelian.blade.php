@@ -121,8 +121,8 @@
                     $kQty = $item->product?->konversiDisplay($item->qty);
                     $kRcv = $item->qty_diterima ? $item->product?->konversiDisplay($item->qty_diterima) : null;
                 @endphp
-                <td class="tc">{{ $item->qty . ($kQty && $kQty !== '-' ? " ({$kQty})" : '') }}</td>
-                <td class="tc">{{ $item->qty_diterima ? ($item->qty_diterima . ($kRcv && $kRcv !== '-' ? " ({$kRcv})" : '')) : '-' }}</td>
+                <td class="tc">{{ \App\Support\Qty::format($item->qty) . ($kQty && $kQty !== '-' ? " ({$kQty})" : '') }}</td>
+                <td class="tc">{{ $item->qty_diterima ? (\App\Support\Qty::format($item->qty_diterima) . ($kRcv && $kRcv !== '-' ? " ({$kRcv})" : '')) : '-' }}</td>
                 <td class="tr">{{ number_format($item->harga_beli, 0, ',', '.') }}</td>
                 <td class="tr">{{ number_format($item->subtotal, 0, ',', '.') }}</td>
             </tr>

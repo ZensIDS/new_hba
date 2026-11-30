@@ -121,7 +121,7 @@
             },
             series: [{
                 name: 'Stok Gudang',
-                data: {!! json_encode($inventoryChart->map(fn($i) => (int)$i->total_qty)->toArray()) !!}
+                data: {!! json_encode($inventoryChart->map(fn($i) => \App\Support\Qty::normalize($i->total_qty))->toArray()) !!}
             }],
             legend: { enabled: false }
         });
@@ -152,7 +152,7 @@
                 data: {!! json_encode(
                     $topProducts->map(fn($i) => [
                         'name' => $i->product?->name ?? '—',
-                        'y'    => (int)$i->total_qty,
+                        'y'    => \App\Support\Qty::normalize($i->total_qty),
                     ])->toArray()
                 ) !!}
             }]

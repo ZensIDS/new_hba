@@ -31,7 +31,7 @@ let rowIndex = 0;
 let productRequest = null;
 
 function productOptions() {
-    return '<option value="">Select product</option>' + products.map(product => `<option value="${product.id}" data-price="${product.harga_beli || 0}">${product.code} — ${product.name}</option>`).join('');
+    return '<option value="">Select product</option>' + products.map(product => `<option value="${product.id}" data-price="${product.harga_beli || 0}" data-decimal="${product.qty_desimal ? 1 : 0}">${product.code} — ${product.name}</option>`).join('');
 }
 
 function addPurchaseRow() {
@@ -39,7 +39,7 @@ function addPurchaseRow() {
     const batch = `OUTLET-${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}-${index + 1}`;
     const row = $(`<tr>
         <td><input type="hidden" name="items[${index}][batch_number]" value="${batch}"><select name="items[${index}][product_id]" class="form-control select2 purchase-product" required>${productOptions()}</select></td>
-        <td><input name="items[${index}][qty]" type="number" min="1" value="1" class="form-control purchase-qty" required></td>
+        <td><input name="items[${index}][qty]" type="number" min="1" step="1" value="1" class="form-control purchase-qty" required></td>
         <td><div class="input-group"><span class="input-group-addon">Rp</span><input name="items[${index}][harga_beli]" type="text" inputmode="numeric" data-currency-input data-currency-decimals="0" class="form-control purchase-price" required></div></td>
         <td><input name="items[${index}][expired_at]" type="date" class="form-control"></td>
         <td><button type="button" class="btn btn-danger btn-xs remove-purchase-row"><i class="fa fa-trash"></i></button></td>
@@ -69,7 +69,15 @@ $(function () {
     });
     $(document).on('change', '.purchase-product', function () {
         const price = $(this).find('option:selected').data('price') || 0;
-        $(this).closest('tr').find('.purchase-price').val(price).trigger('input');
+        const row = $(this).closest('tr');
+        row.find('.purchase-price').val(price).trigger('input');
+        // Produk desimal (kg, liter, dst.): qty boleh pecahan sampai 3 angka di belakang koma.
+        const decimal = Number($(this).find('option:selected').data('decimal')) === 1;
+        row.find('.purchase-qty').attr({ min: decimal ? '0.001' : '1', step: decimal ? '0.001' : '1' });
+        if (!decimal) {
+            const current = Number(row.find('.purchase-qty').val());
+            if (!Number.isInteger(current)) row.find('.purchase-qty').val(Math.max(1, Math.round(current)));
+        }
     });
     loadSupplierProducts($('#purchase-supplier').val());
 });

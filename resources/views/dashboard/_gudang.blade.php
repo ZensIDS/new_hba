@@ -4,7 +4,7 @@
             <div class="col-md-6">
                 <div class="small-box bg-aqua">
                     <div class="inner">
-                        <h3>{{ number_format($totalStock) }}</h3>
+                        <h3>@qty($totalStock)</h3>
                         <p>Total Stok Gudang</p>
                     </div>
                     <div class="icon"><i class="fa fa-cubes"></i></div>
@@ -153,7 +153,7 @@
                                     <tr>
                                         <td><small>{{ $p->code }}</small></td>
                                         <td>{{ $p->name }}</td>
-                                        <td class="text-center">{{ (int)($p->stocks_sum_qty ?? 0) }}</td>
+                                        <td class="text-center">@qty($p->stocks_sum_qty ?? 0)</td>
                                         <td class="text-center"><span class="label label-default"><i class="fa fa-minus-circle"></i> Tidak Aktif</span></td>
                                     </tr>
                                 @empty
@@ -296,7 +296,7 @@
                                         <td>{{ $stock->product?->name ?? '—' }}</td>
                                         <td>{{ $stock->product?->code ?? '—' }}</td>
                                         <td>{{ $stock->batch_number ?? $stock->sku ?? '—' }}</td>
-                                        <td class="text-center">{{ $stock->qty }}</td>
+                                        <td class="text-center">@qty($stock->qty)</td>
                                         <td>{{ \Carbon\Carbon::parse($stock->expired_at)->format('d M Y') }}</td>
                                         <td class="text-center">
                                             @if($daysLeft <= 7)

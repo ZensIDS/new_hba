@@ -72,7 +72,7 @@
                                                 <td class="konversi-info">-</td>
                                                 <td>
                                                     <input type="number" class="form-control qty-input"
-                                                        min="1" value="{{ $item->qty_requested }}" required>
+                                                        min="{{ $item->product?->allowsDecimalQty() ? '0.001' : '1' }}" step="{{ $item->product?->allowsDecimalQty() ? '0.001' : '1' }}" value="{{ $item->qty_requested }}" required>
                                                 </td>
                                                 <td class="text-center row-status"><span class="label label-success">Tersimpan</span></td>
                                                 <td>
@@ -214,10 +214,10 @@
 
         function konversiDisplay(qty, konversiQty, satuanBesar, satuan) {
             satuan = satuan || 'PCS';
-            qty = parseInt(qty) || 0;
+            qty = Math.round((parseFloat(String(qty).replace(',', '.')) || 0) * 1000) / 1000;
             if (!konversiQty || !satuanBesar) return null;
-            var boxes = Math.floor(qty / konversiQty);
-            var rem = qty % konversiQty;
+            var boxes = Math.floor((qty + 0.0005) / konversiQty);
+            var rem = Math.round((qty - boxes * konversiQty) * 1000) / 1000;
             if (rem === 0) return boxes + ' ' + satuanBesar;
             if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + rem + ' ' + satuan;
             return qty + ' ' + satuan;
@@ -349,7 +349,8 @@
                 $row.find('.konversi-info').html('-');
             }
 
-            $row.find('.qty-input').attr('max', available);
+            // Produk desimal (kg, liter, dst.): qty boleh pecahan sampai 3 angka di belakang koma.
+            $row.find('.qty-input').attr({ max: available, step: (product && product.qty_desimal) ? '0.001' : '1' });
 
             autosaveRow($row);
         });

@@ -45,7 +45,7 @@
                     <td>{{ $item->product->name ?? '-' }}</td>
                     <td class="tc">{{ $item->sku ?? '-' }}</td>
                     <td class="tc">{{ $expired }}</td>
-                    <td class="tc">{{ $item->qty . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($item->qty) . ($k && $k !== '-' ? " ({$k})" : '') }}</td>
                     <td class="tc">{{ $item->product->satuan ?? 'PCS' }}</td>
                     <td>{{ $item->alasan }}</td>
                     <td class="tc">{{ $retur->status === 'complete' ? 'Terkirim' : 'Proses' }}</td>

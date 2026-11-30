@@ -57,7 +57,7 @@ class RequestOrderSingleExport implements FromCollection, WithHeadings, WithMapp
             $no,
             $formattedCode,
             $item->product->name ?? '',
-            $item->qty_requested . ($k && $k !== '-' ? " ({$k})" : ''),
+            \App\Support\Qty::format($item->qty_requested) . ($k && $k !== '-' ? " ({$k})" : ''),
             $item->product->satuan ?? 'PCS',
         ];
     }
@@ -192,7 +192,7 @@ class RequestOrderSingleExport implements FromCollection, WithHeadings, WithMapp
             foreach ($extraNotes as $i => $note) {
                 $sheet->setCellValue('B' . $enRow, $i + 1);
                 $sheet->setCellValue('C' . $enRow, $note->kategori);
-                $sheet->setCellValue('D' . $enRow, $note->qty);
+                $sheet->setCellValue('D' . $enRow, \App\Support\Qty::normalize($note->qty));
                 $sheet->setCellValue('E' . $enRow, $note->nama_pj ?? '-');
                 $sheet->getStyle('B' . $enRow . ':E' . $enRow)
                     ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);

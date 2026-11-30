@@ -69,8 +69,8 @@ class PickingListSingleExport implements FromCollection, WithHeadings, WithMappi
             $item->product->name ?? '',
             $item->location ?? '-',
             $item->product->satuan ?? 'PCS',
-            $item->qty_to_pick.($kPick && $kPick !== '-' ? " ({$kPick})" : ''),
-            $item->qty_picked.($kPicked && $kPicked !== '-' ? " ({$kPicked})" : ''),
+            \App\Support\Qty::format($item->qty_to_pick).($kPick && $kPick !== '-' ? " ({$kPick})" : ''),
+            \App\Support\Qty::format($item->qty_picked).($kPicked && $kPicked !== '-' ? " ({$kPicked})" : ''),
         ];
     }
 

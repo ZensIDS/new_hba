@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Services\OutletStockService;
 use App\Models\Supplier;
 use App\Support\OutletAccess;
+use App\Support\Qty;
 use App\Support\IndonesianNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,10 @@ class OutletPurchaseController extends Controller
             'paid_amount' => IndonesianNumber::parse($request->input('paid_amount')),
             'items' => collect($request->input('items', []))->map(function ($item) {
                 $item['harga_beli'] = IndonesianNumber::parse($item['harga_beli'] ?? null);
+                // Qty boleh koma ("1,25") atau titik; dinormalkan sebelum validasi.
+                if (array_key_exists('qty', $item)) {
+                    $item['qty'] = Qty::parse($item['qty']) ?? $item['qty'];
+                }
                 return $item;
             })->all(),
         ]);
@@ -59,12 +64,23 @@ class OutletPurchaseController extends Controller
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
-            'items.*.qty' => 'required|integer|min:1',
+            'items.*.qty' => 'required|numeric|min:0.001',
             'items.*.harga_beli' => 'required|numeric|min:0',
             'items.*.batch_number' => 'nullable|string|max:100',
             'items.*.expired_at' => 'nullable|date',
         ]);
         $outletId = OutletAccess::id($request);
+
+        // Produk non-desimal harus bulat; produk desimal maksimal 3 angka di belakang koma.
+        $productsById = Product::whereIn('id', collect($request->items)->pluck('product_id')->unique()->values())
+            ->get()->keyBy('id');
+        foreach ($request->items as $index => $item) {
+            $product = $productsById->get((int) $item['product_id']);
+            $qtyRule = Qty::rule((bool) $product?->allowsDecimalQty(), 'Qty ' . ($product?->name ?? 'produk'));
+            $qtyRule("items.{$index}.qty", $item['qty'], function ($message) use ($index) {
+                throw \Illuminate\Validation\ValidationException::withMessages(["items.{$index}.qty" => $message]);
+            });
+        }
 
         $purchase = DB::transaction(function () use ($request, $outletId, $stockService) {
             $code = 'POUT-' . now()->format('YmdHis') . '-' . random_int(10, 99);
@@ -83,9 +99,10 @@ class OutletPurchaseController extends Controller
             $subtotal = 0;
 
             foreach ($request->items as $index => $item) {
-                $qty = (int) $item['qty'];
+                $qty = Qty::normalize($item['qty']);
                 $hargaBeli = (float) $item['harga_beli'];
-                $lineSubtotal = $qty * $hargaBeli;
+                // Subtotal dibulatkan ke rupiah sekali per baris (qty bisa 0,5 kg).
+                $lineSubtotal = Qty::money($qty, $hargaBeli);
                 $product = Product::findOrFail($item['product_id']);
                 $batch = $item['batch_number'] ?: $purchase->code . '-' . ($index + 1);
 

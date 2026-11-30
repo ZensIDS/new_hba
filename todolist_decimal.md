@@ -170,9 +170,10 @@ Yang BELUM disentuh di Tahap D (sengaja): `CashierSaleService` bagian promo/vouc
       bundle (`required_qty` pecahan, tidak lagi `ceil`/`max(1, ...)`, jumlah paket tetap bulat), `used_qty`
       bertambah desimal, qty bonus float. `PromotionRequest` + `promotions/form|index`: max qty, kuota, dan qty
       bonus boleh pecahan (koma diterima).
-- [ ] E3b. Campaign (`CampaignRequest`, `CampaignController`) masih `integer` untuk max_qty, quota_qty, qty
-      bonus; `VoucherController:347` (qty bonus) dan `PriceCheckerController:247` (sisa kuota promo) masih
-      `(int)`. Belum disentuh karena beda modul; kerjakan bersama G5 atau minta ditambahkan di E.
+- [x] E3b. Campaign: `CampaignRequest` (max qty, kuota, qty bonus numeric + koma; kuota voucher tetap harus
+      bulat karena = jumlah kode), `campaigns/form.blade.php`, `CampaignController` (isi ulang bonus),
+      `VoucherController` (qty bonus), `PriceCheckerController` (sisa kuota promo, teks angka memakai
+      `Qty::format` agar 0,125 tidak jadi 0,13). Selesai, file dikirim, menunggu dites.
 - [x] E4. `SaleDeletionService` (stok dikembalikan per batch tidak lagi terpotong: 1,25 sebelumnya jadi 1) dan
       `RefundPenjualanController` (invoices, products, stocks, store: validasi numeric, produk non-desimal
       ditolak kalau pecahan, sisa retur dihitung desimal, alokasi barang pengganti per batch desimal, subtotal
@@ -186,23 +187,67 @@ marketplace, library Darryldecode) ikut Tahap G5.
 
 ## Tahap F: Gudang dan distribusi
 
-- [ ] F1. Request order, picking list, delivery order (qty diminta, disetujui, dikirim, diterima).
-      Hasil pengecekan (masih `(int)` / validasi `integer`): `RequestOrderController` (qty, qty_approved,
-      stock_assignments, qty_to_pick, total_available, pick_available), `PickingListController`
-      (qty_picked), `DeliveryOrderController` (qty_sample, qty_sent, qty_returned, stok kembali),
-      `Stock::sum('qty')` di `DashboardController:118`.
-- [ ] F2. Pembelian outlet (`OutletPurchaseController`: `items.*.qty integer`, `(int) $item['qty']`) dan
-      owner stock (`BackfillOwnerStockLedger` memakai `(int)`).
+- [x] F1. Request order, picking list, delivery order. `RequestOrderController` (qty diminta di autosave +
+      simpan, qty disetujui, pembagian stok per SKU, scan/split FEFO, ubah qty picking, selesai picking dan
+      pelepasan sisa reservasi; qty koma diterima, produk non-desimal ditolak kalau pecahan, qty sample tetap
+      bulat), `PickingListController` (qty_picked tunggal dan massal), `DeliveryOrderController` (qty kirim,
+      pengembalian sisa ke gudang dan saldo ledger tidak lagi dipotong ke bulat). View: `request-orders/edit`,
+      `verify`, `process`, `picking-lists/pick`, `delivery-orders/_send-modal`. Selesai, file dikirim,
+      menunggu dites. Catatan: angka di layar RO/picking masih tampil dengan titik ("1.25"); format koma
+      lewat `@qty` ikut Tahap G. `DashboardController:118` (Stock::sum) ikut Tahap G.
+- [x] F2. Pembelian outlet: `OutletPurchaseController` (qty numeric + koma, produk non-desimal ditolak kalau
+      pecahan, subtotal `Qty::money`), `outlet-purchases/create` (step 0,001 untuk produk desimal, ikut produk
+      yang dipilih), `show` (format qty), dan `BackfillOwnerStockLedger` (saldo awal ledger tidak lagi
+      terpotong ke bilangan bulat). Selesai, file dikirim, menunggu dites. Catatan: `OwnerStockController`
+      (stok opname) sudah desimal dari tahap sebelumnya.
 
 ## Tahap G: Tampilan, cetak, dan laporan
 
-- [ ] G1. Ganti semua `(int)` qty, `parseInt`, dan `number_format(qty, 0)` di view dengan helper
-      `qty_format()` (daftar lengkap dikumpulkan di awal tahap ini).
-- [ ] G2. Nota 58 / 80 / faktur / A4: kolom Qty memakai `qty_format()`.
-- [ ] G3. Export Excel/PDF (laporan gudang, laporan toko, kassa harian, rekap penjualan,
-      Set Stock) dan format sel angka di Excel.
-- [ ] G4. Dashboard dan agregasi (`DashboardSalesService`, `OutletLaporanService`).
-- [ ] G5. Label harga, price checker, dan marketplace.
+- [x] G1. Tampilan qty memakai `@qty(...)` (format Indonesia: 1,25). Sudah: nota/penjualan (lihat G2),
+      `customers/show`, `request-orders/show`, `delivery-orders/show`, `picking-lists/show|index`,
+      `nota-fiktif`, `pembelians/pembayaran-edit`, `pembelians/pembelian_pdf`, `refunds/show`,
+      `dashboard/_gudang` (barang slow moving dan batch hampir expired; sebelumnya `(int)`),
+      `vouchers/_campaign-table` (pemakaian/kuota campaign). `refundPembelians/show|terima` sudah
+      `@qty` sejak Tahap C. Selesai, file dikirim, menunggu dites.
+      Sengaja tidak diubah: `request-orders/verify|process` (angkanya dibaca JS, tetap titik),
+      `refunds/create|edit` dan `refundPembelians/edit` (view lama tanpa route/controller aktif yang
+      sesuai; `RefundController` tidak punya route aktif), `pembelian/show` (label, tidak ada qty).
+- [x] G2. Nota 58 (`print`), faktur, A4, `_detail`, `show`, `marketplace`, nota fiktif: kolom Qty dan teks
+      diskon per item memakai `@qty`, jumlah item dihitung desimal, diskon/subtotal per baris dibulatkan
+      sekali lewat `Qty::money`. Selesai, file dikirim, menunggu dites (cetak nota dengan qty 1,25).
+- [~] G3. Export Excel/PDF. Sudah (file dikirim, menunggu dites):
+      Excel: `BaseReportExport` (format sel qty mengikuti data: 0 sampai 3 desimal, sebelumnya 2 desimal
+      sehingga 1,125 tampil 1,13), `StockExport` dan `LaporanPergerakanExport` (min stok, selisih, total
+      stok, status Aman/Kritis/Habis tidak lagi `(int)`), `KartuStokExport`, `StockOpnameExport`,
+      `StockOpnameTemplateExport`, export satuan (delivery order, pembelian, picking list, request order,
+      retur pembelian, retur outlet, penerimaan): teks qty memakai `Qty::format` (1,25), bukan "1.25".
+      PDF: semua view `exports/pdf/*` (stok, pergerakan, opname, kartu stok, penerimaan, retur, faktur
+      pembelian, laporan PO/PR/pengiriman/picking, aktivitas, barang masuk/keluar, 5 laporan outlet) dan
+      `LaporanController` (baris laporan PO/PR/pengiriman/picking/pembelian/pergerakan).
+      Perbaikan bug lama: `pdfStok` tidak mengirim `$productTotals` ke view, sehingga PDF Laporan Stok
+      menampilkan total stok 0 (status "Habis") untuk semua baris; sekarang dikirim.
+      Belum: Set Stock (file belum ada di zip), kassa harian dan rekap penjualan (`PenjualanRekapExport`,
+      tidak ada kolom qty berpecahan, perlu dicek bersama G4), dan angka dari `OutletLaporanService`
+      (masuk G4).
+- [x] G4. Dashboard dan agregasi. `OutletLaporanService`: semua qty (penjualan, rafaksi, retur, all stock,
+      total) dinormalkan 3 desimal (tidak ada sisa floating point seperti 0,30000000000000004); laporan
+      Minimal Stock outlet: min stok manual tidak lagi `(int)`, hasil auto (rata-rata 3 bulan x faktor)
+      dibulatkan ke atas 3 desimal untuk produk desimal dan ke atas bilangan bulat untuk produk biasa,
+      status "out_of_stock" dan saran PO memakai `Qty::gte`. `DashboardController`: total stok,
+      filter stok minimum (`Qty::lte`), nilai `stocks`. `DashboardSalesService`: qty Top 10 produk
+      terjual tidak lagi `(int)`. View `dashboard/index` (grafik stok dan top produk terkirim) dan
+      `dashboard/_gudang` (kartu total stok `@qty`). Selesai, file dikirim, menunggu dites.
+      Dicek dan sengaja dibiarkan bulat: qty sample (request order notes, delivery order), kuota voucher,
+      jumlah cetak label, `RefundController` lama (tanpa route aktif). Kassa harian dan rekap penjualan
+      tidak punya kolom qty pecahan (hanya rupiah dan jumlah nota), jadi tidak ada yang diubah.
+- [x] G5. Label harga, price checker, marketplace. Label harga (`CashierPrintController`,
+      `cashier/print-products|print-vouchers`): "qty" di sini jumlah label yang dicetak, tetap bulat, tidak ada
+      yang diubah. Price checker: `PriceCheckerController` sudah desimal sejak E3b; angka `quantity` di
+      layar hanya hitungan scan, tetap bulat. Marketplace: sengaja tetap jual per satuan utuh.
+      `CartUserController` (tambah/ubah keranjang) kini memvalidasi `quantity` bulat min 1 dan
+      membandingkan stok dengan toleransi; `MarketplaceController` (checkout) memotong stok per batch
+      dengan `Qty::gte/normalize` (tidak ada sisa floating point); `market/show` menampilkan stok
+      lewat `@qty` (sebelumnya terbaca "12.000"). Selesai, file dikirim, menunggu dites.
 
 ## Tahap H: Uji dan rilis
 
@@ -215,7 +260,7 @@ marketplace, library Darryldecode) ikut Tahap G5.
 ## Status
 
 - Keputusan desain: disetujui.
-- Tahap A: selesai. Tahap B: file selesai dibuat (belum dijalankan; lihat peringatan). Tahap C: selesai (file dikirim, menunggu dites). Tahap D: D1-D4 dan D5a selesai (file dikirim, menunggu dites); D5b (Set Stock, file belum ada di zip) dan D5c belum. Tahap E: E1-E5 selesai (file dikirim, menunggu dites; E3b campaign/voucher/price checker belum). Tahap F sampai H: belum dikerjakan.
+- Tahap A: selesai. Tahap B: file selesai dibuat (belum dijalankan; lihat peringatan). Tahap C: selesai (file dikirim, menunggu dites). Tahap D: D1-D4 dan D5a selesai (file dikirim, menunggu dites); D5b (Set Stock, file belum ada di zip) dan D5c belum. Tahap E: E1-E5 selesai (file dikirim, menunggu dites; E3b selesai). Tahap F: F1 dan F2 selesai (file dikirim, menunggu dites). Tahap G: G1 dan G2 selesai (file dikirim, menunggu dites), G3 sebagian (lihat daftar Belum), G4 selesai (file dikirim, menunggu dites), G5 selesai (file dikirim, menunggu dites). Sisa Tahap G: G3 (Set Stock, menunggu file) saja. Tahap H: belum dikerjakan.
 - Setelah Tahap A, jalankan `php artisan migrate`; tampilan dan perilaku aplikasi belum berubah
   (qty masih bulat di semua alur sampai Tahap B-G).
 

@@ -97,12 +97,12 @@
                     </div>
                     <div class="col-md-3 form-group campaign-quota">
                         <label for="quota-qty">Jumlah / kuota promo</label>
-                        <input type="number" name="quota_qty" id="quota-qty" class="form-control" min="1" value="{{ old('quota_qty', $defaultQuota) }}" {{ $isEdit && $routeType === 'voucher' ? 'disabled' : '' }}>
+                        <input type="number" name="quota_qty" id="quota-qty" class="form-control" min="0.001" step="0.001" value="{{ old('quota_qty', $defaultQuota !== null ? \App\Support\Qty::plain($defaultQuota) : null) }}" {{ $isEdit && $routeType === 'voucher' ? 'disabled' : '' }}>
                         <small class="help-block" id="quota-help"></small>
                     </div>
                     <div class="col-md-3 form-group campaign-max-qty">
                         <label for="max-qty">Batas pemakaian / transaksi <small>(opsional)</small></label>
-                        <input type="number" name="max_qty" id="max-qty" class="form-control" min="1" value="{{ old('max_qty', $campaign?->max_qty) }}">
+                        <input type="number" name="max_qty" id="max-qty" class="form-control" min="0.001" step="0.001" value="{{ old('max_qty', $campaign?->max_qty !== null ? \App\Support\Qty::plain($campaign->max_qty) : null) }}">
                         <small class="help-block">Kosongkan jika tidak dibatasi.</small>
                     </div>
                 </div>
@@ -206,7 +206,7 @@
                     @foreach ($bonusRows as $index => $bonus)
                         <div class="row bonus-row" style="margin-bottom: 8px;">
                             <div class="col-md-8"><input type="text" name="bonuses[{{ $index }}][name]" class="form-control" placeholder="Nama bonus" value="{{ $bonus['name'] ?? '' }}"></div>
-                            <div class="col-md-3"><input type="number" name="bonuses[{{ $index }}][qty]" class="form-control" min="1" placeholder="Qty" value="{{ $bonus['qty'] ?? 1 }}"></div>
+                            <div class="col-md-3"><input type="number" name="bonuses[{{ $index }}][qty]" class="form-control" min="0.001" step="0.001" placeholder="Qty" value="{{ $bonus['qty'] ?? 1 }}"></div>
                             <div class="col-md-1"><button type="button" class="btn btn-danger remove-bonus" title="Hapus bonus"><i class="fa fa-trash"></i></button></div>
                         </div>
                     @endforeach
@@ -411,7 +411,7 @@ $(function () {
         const index = bonusIndex++;
         $('#bonus-rows').append(`<div class="row bonus-row" style="margin-bottom: 8px;">
             <div class="col-md-8"><input type="text" name="bonuses[${index}][name]" class="form-control" placeholder="Nama bonus"></div>
-            <div class="col-md-3"><input type="number" name="bonuses[${index}][qty]" class="form-control" min="1" value="1" placeholder="Qty"></div>
+            <div class="col-md-3"><input type="number" name="bonuses[${index}][qty]" class="form-control" min="0.001" step="0.001" value="1" placeholder="Qty"></div>
             <div class="col-md-1"><button type="button" class="btn btn-danger remove-bonus" title="Hapus bonus"><i class="fa fa-trash"></i></button></div>
         </div>`);
     });

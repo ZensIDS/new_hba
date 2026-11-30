@@ -44,8 +44,8 @@
                         {{ $s->expired_date ? \Carbon\Carbon::parse($s->expired_date)->format('d/m/Y') : '-' }}
                     </td>
                     @php $kQty = $s->product?->konversiDisplay($s->qty ?? 0); $kRcv = $s->product?->konversiDisplay($s->qty_diterima ?? 0); @endphp
-                    <td class="tc">{{ ($s->qty ?? 0) . ($kQty && $kQty !== '-' ? " ({$kQty})" : '') }}</td>
-                    <td class="tc">{{ ($s->qty_diterima ?? 0) . ($kRcv && $kRcv !== '-' ? " ({$kRcv})" : '') }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($s->qty ?? 0) . ($kQty && $kQty !== '-' ? " ({$kQty})" : '') }}</td>
+                    <td class="tc">{{ \App\Support\Qty::format($s->qty_diterima ?? 0) . ($kRcv && $kRcv !== '-' ? " ({$kRcv})" : '') }}</td>
                     <td class="tc">{{ $s->product?->satuan ?? 'PCS' }}</td>
                     <td class="tc">Baik</td>
                     <td>{{ $s->pembelian?->notes ?? 'Pembelian' }}</td>
