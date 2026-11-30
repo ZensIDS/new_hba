@@ -39,7 +39,7 @@ class SaleDeletionService
 
             if ($sale->refundPenjualans()->exists()) {
                 throw new RuntimeException(
-                    "Nota {$sale->code} punya retur/ganti barang sehingga stoknya tidak bisa dibalik otomatis. "
+                    "Nota {$sale->nomor_tampil} punya retur/ganti barang sehingga stoknya tidak bisa dibalik otomatis. "
                     .'Tolak permintaan ini dan koreksi lewat Stock Opname, atau hubungi pengembang.'
                 );
             }
@@ -90,7 +90,7 @@ class SaleDeletionService
                 Penjualan::class,
                 $sale->id,
                 $by,
-                "Pembatalan penjualan {$sale->code} (dihapus)"
+                "Pembatalan penjualan {$sale->nomor_tampil} (dihapus)"
             );
             $done[] = $row;
         }
@@ -148,7 +148,7 @@ class SaleDeletionService
                 ->causedBy($by)
                 ->performedOn($sale)
                 ->withProperties([
-                    'code' => $sale->code,
+                    'code' => $sale->nomor_tampil,
                     'grand_total' => (float) $sale->grand_total,
                     'stok_dikembalikan' => $restored,
                     'closing_kasir' => $sessionChange,

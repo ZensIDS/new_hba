@@ -426,7 +426,7 @@ class DashboardSalesService
             ->leftJoin('outlets', 'outlets.id', '=', 'penjualans.outlet_id')
             ->leftJoin('users', 'users.id', '=', 'penjualans.kasir_id')
             ->leftJoin('payment_methods', 'payment_methods.id', '=', 'penjualans.payment_method_id')
-            ->select('penjualans.id', 'penjualans.code', 'penjualans.created_at')
+            ->select('penjualans.id', 'penjualans.code', 'penjualans.invoice_number', 'penjualans.created_at')
             ->selectRaw("COALESCE(outlets.name, '-') AS outlet")
             ->selectRaw("COALESCE(users.name, '-') AS kasir")
             ->selectRaw(self::METHOD.' AS metode')
@@ -436,7 +436,7 @@ class DashboardSalesService
             ->limit(10)
             ->get()
             ->map(fn ($r) => [
-                'kode'   => $r->code,
+                'kode'   => $r->invoice_number ?: $r->code,
                 'waktu'  => Carbon::parse($r->created_at)->format('d/m H:i'),
                 'outlet' => $r->outlet,
                 'kasir'  => $r->kasir,

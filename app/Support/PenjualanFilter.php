@@ -182,7 +182,8 @@ class PenjualanFilter
         if ($this->search !== '') {
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $this->search).'%';
             $query->where(function ($q) use ($like) {
-                $q->where('penjualans.code', 'like', $like)
+                $q->where('penjualans.invoice_number', 'like', $like)
+                    ->orWhere('penjualans.code', 'like', $like)
                     ->orWhereExists(function ($sub) use ($like) {
                         $sub->select(DB::raw(1))->from('users')
                             ->whereColumn('users.id', 'penjualans.kasir_id')

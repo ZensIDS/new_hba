@@ -14,7 +14,7 @@
     <tbody>
         @foreach ($penjualans as $penjualan)
             <tr>
-                <td>{{ $penjualan->code }}</td>
+                <td>{{ $penjualan->nomor_tampil }}</td>
                 <td>{{ $penjualan->customer->name }}</td>
                 <td>{{ $penjualan->kasir->name ?? '' }}</td>
                 <td>{{ $penjualan->outlet->name ?? '' }}</td>

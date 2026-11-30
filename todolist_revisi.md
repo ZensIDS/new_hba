@@ -1,85 +1,178 @@
-# TODOLIST — Revisi Produk, Pembelian Outlet, Owner Stock, Admin Pusat & Role Akuntan
+# TODOLIST — Aturan Nomor Invoice per Outlet, Tanggal Print, & Tabel A4 Dinamis
 
-Status: [ ] belum | [~] sedang | [x] selesai
-Aturan kerja: 1 tahap per balasan -> setelah selesai todolist diupdate & dikirim lagi. Hanya file yang berubah yang dikirim (bukan zip).
-Saat ini: Tahap A-H selesai (kode dikirim). Tahap Z (uji akhir) berikutnya.
+Status: **KODING SELESAI (Tahap 1–8). Tahap 9 (pengujian) perlu dijalankan di aplikasi nyata:** jalankan `php artisan migrate`, lalu uji checklist Tahap 9 dan cetak nyata di printer. Logika generator (token, geser tanggal, reset, validasi) sudah diuji terpisah (25 kasus lulus); tampilan A4 nota 2/15/40 barang sudah dicek lewat render PDF Chromium.
 
-## Temuan dari code (dasar rencana)
-- "Admin Pusat" = role `admin` (User::isAdmin(); sidebar pakai `$isPusat`).
-- Pembatasan filter/laporan belum ada. PenjualanFilter default sudah "hari ini" tapi masih bisa diganti (preset/tanggal). Dashboard salesData default bulan berjalan, rentang bebas.
-- Index product: kolom Stock Owner, Reserved, Warehouse, INBOUND, Minimum, Notif ada di `products/index.blade.php`. Harga Beli diambil dari `products.harga_beli` (tidak ikut HPP terbaru).
-- HPP terbaru yang dipakai preview kalkulator harga jual = `App\Services\LatestHpp` (batch owner_stocks terbaru).
-- `owner-stocks` (OwnerStockController@getIndexData ~baris 137) menghitung HPP = rata-rata tertimbang SUM(qty*hpp)/SUM(qty) -> inilah penyebab harga beli jadi rata-rata.
-- Form product: warna, ukuran, brand, model, harga_beli, harga_jual, lokasi, min_stock, status_produk(+note) akan disembunyikan.
-- Role dicek di banyak tempat: route middleware `role:...|admin`, User.php, sidebar, PenjualanFilter, RoleMiddleware (homeRoutes), AdminController (FORM_ROLES), config/roles.php, config/laporan.php.
+---
 
-## Pertanyaan keputusan (jawab singkat saja, ada rekomendasi)
-- (JAWABAN: K1-K6 semua SETUJU sesuai rekomendasi)
-- K1. "Harga beli terbaru" di index product & owner-stocks = HPP batch terbaru (sama dengan LatestHpp). Untuk index product (tanpa pilih outlet) ambil batch terbaru dari semua outlet? **Rekomendasi: ya, batch terbaru global; bila belum ada batch pakai products.harga_beli.**
-- K2. Kolom "Stock" (ex Stock Owner) di index product = total semua outlet seperti sekarang? **Rekomendasi: ya, tetap.**
-- K3. Admin Pusat yang buka URL laporan langsung -> ditolak (403/redirect dashboard), bukan sekadar menu disembunyikan? **Rekomendasi: ya ditolak.**
-- K4. Akuntan "sama persis" dengan Admin Pusat -> hapus data tetap lewat Permintaan Hapus (menunggu superadmin) seperti admin? **Rekomendasi: ya sama.**
-- K5. Field product yang disembunyikan: saat tambah diisi nilai default (harga_beli 0, dst), saat edit nilai lama TIDAK ditimpa. **Rekomendasi: ya.**
-- K6. Nama role di DB: `akuntan`, label "Akuntan". Setuju?
+## 0. Hasil pengecekan (akar masalah)
 
-## Tahap 0 — Persiapan (butuh file tambahan)
-- [~] 0.1 (config/roles.php tidak dibutuhkan untuk tahap A; file lain diminta saat tahapnya tiba) Minta file yang belum ada di Archive.zip: `config/roles.php`, `config/laporan.php`, `app/Models/Product.php`, `app/Http/Requests/*Product*`, `app/Http/Controllers/OutletPurchaseController.php`, `OwnerStockController.php`, `DashboardController.php`, `PenjualanController.php`, `resources/views/dashboard/index.blade.php`, `penjualan/index.blade.php`, `owner-stocks/index.blade.php`, `outlet-purchases/create.blade.php`, `products/create|edit.blade.php`
-- [x] 0.2 `users.role` = string -> TIDAK perlu migration
-- [x] 0.3 K1-K6 dijawab
+### Masalah 1 — Nomor invoice nyambung padahal beda outlet
+- File: `app/Http/Controllers/PenjualanController.php` → `invoiceNumberA4()`
+- Nomor urut dihitung dari `Penjualan` dengan filter **bulan + tahun + customer_id saja**. **Tidak ada filter `outlet_id`**.
+- Akibatnya customer yang sama yang belanja di 2 outlet berbeda urutannya jadi satu (outlet B lanjut dari outlet A).
+- Tambahan yang ikut bermasalah di logika yang sama:
+  - Nomor **dihitung saat cetak, tidak disimpan**. Kalau ada nota dihapus (soft delete) atau nota lama diubah, nomor nota lain **bisa bergeser**, sehingga re-print hari ini bisa beda dengan print kemarin.
+  - Format di-hardcode (`INV/OUTLET/CUST/BULAN ROMAWI/TAHUN/URUT`), tidak bisa diatur per outlet.
 
-## Tahap A — Role Akuntan (fondasi, dikerjakan dulu agar tahap lain bisa membedakan)
-- [x] A1. (dikerjakan di `User.php` tanpa mengubah config: allRoles()/label/hasFullAccess/sales dashboard sudah menyertakan akuntan; config/roles.php boleh tetap) tambah `akuntan` (label "Akuntan"), masuk `full_access`, aturan hapus = sama dengan admin (K4), `manageable_by_admin` bila perlu.
-- [x] A2. `User.php`: tambah `isAkuntan()` dan helper `isPusatGroup()` (admin ATAU akuntan) untuk semua tempat yang selama ini "admin pusat"; helper `hasPeriodLock()` (hanya admin = true).
-- [x] A3. Ganti pengecekan `isAdmin()` yang bermakna "akses pusat" (hasFullAccess, mustRequestDeletion, assignableRoles, dst) agar ikut akuntan.
-- [x] A4. Semua `role:...|admin` di `routes/web.php` + middleware lain -> tambah `akuntan`.
-- [x] A5. `RoleMiddleware` homeRoutes: `akuntan => dashboard`.
-- [x] A6. `AdminController` FORM_ROLES + validasi AdminRequest: akuntan bisa dibuat/diedit oleh superadmin (& admin sesuai aturan yang berlaku untuk admin).
-- [x] A7. `PenjualanFilter` (daftar role kasir list) & tempat lain yang menyebut 'admin' ikut akuntan.
-- [x] A8. Sidebar: `$isPusat` dipakai untuk menu ringkas -> ikut akuntan; menu Laporan khusus akuntan tetap tampil (tahap H).
-- [x] A10. (tambahan) Form user: Admin Pusat & Akuntan tanpa outlet (field outlet disembunyikan + outlet_id dikosongkan di server). File: AdminController, admins/create, admins/edit.
-- [x] A9. Tidak perlu migration (kolom string). Akun Akuntan dibuat dari menu Admin oleh superadmin.
+### Masalah 2 — Nomor di print A4 beda dengan list penjualan depan
+- List penjualan (`index.blade.php` + `PenjualanController@data`, kolom `code`) membaca **`penjualans.code`**.
+- `code` dibuat di `app/Services/CashierSaleService.php` dengan format `INV000123` (urut per outlet, 6 digit).
+- Print (A4, 58, 80, faktur) memakai `$invoiceNumber` hasil `invoiceNumberA4()` yang formatnya lain.
+- Jadi ada **dua sumber nomor yang tidak saling tahu**. Solusi: nomor **dibuat sekali saat checkout, disimpan di database, lalu semua tempat membaca nomor yang sama**.
+- Catatan risiko: pembuatan `code` saat ini mengambil `latest('id')` per outlet. Karena `Penjualan` memakai SoftDeletes, kalau nota terakhir dihapus, nomor berikutnya bisa **kembar**. Counter baru (Tahap 2) menyelesaikan ini.
 
-## Tahap B — Index Product
-- [x] B1. Hapus kolom: Stock Reserved, Stock Warehouse, Stock INBOUND, Stock Minimum, Notif (header + isi + hitung terkait di view; query withSum yang tidak dipakai lagi dibuang di controller bila aman).
-- [x] B2. Kolom "Stock Owner" -> judul "Stock" (angka & satuan/konversi tetap).
-- [x] B3. (LatestHpp::forProductsAllOutlets baru, 2 query per halaman) Harga Beli = HPP terbaru via `LatestHpp` (batch query, bukan per baris -> tidak N+1; sesuai K1). Tombol riwayat harga tetap.
-- [x] B4. Tabel index bukan DataTables -> tidak ada index kolom yang bergeser. Catatan: tombol riwayat harga masih membaca log perubahan products.harga_beli (bukan HPP batch).
+### Tempat lain yang menampilkan `code` (harus ikut dicek)
+- `resources/views/penjualan/index.blade.php` (kolom list), `show.blade.php`, `rekap-pdf.blade.php`
+- `app/Services/OutletLaporanService.php` (kolom invoice laporan + retur), `DashboardSalesService.php`
+- Export: `OutletPenjualanExport`, `PenjualanRekapExport`, `exports/outlet/*`, `exports/pdf/outlet/*`
+- Refund penjualan (`RefundPenjualanController`, `refundPenjualans/create.blade.php`) yang menampilkan invoice asal
+- Struk 58 / 80 / faktur (`print.blade.php`, `print-faktur.blade.php`)
 
-## Tahap C — Tambah & Edit Product
-- [x] C1. Tampilkan hanya: Nama, Barcode (code), Satuan Besar, Satuan, Qty Desimal, Isi Konversi (konversi_qty), Category, Supplier.
-- [x] C2. Sembunyikan (bukan dihapus dari DB): warna, ukuran, brand, model, harga_beli, harga_jual, lokasi, min_stock, status_produk, status_produk_note.
-- [x] C3. Validasi (FormRequest) field tersembunyi jadi `nullable`/default; update() tidak menimpa nilai lama (K5).
-- [x] C4. Cek JS di form (cek barcode otomatis, uppercase nama, konversi) tidak error karena elemen hilang.
+---
 
-## Tahap D — /outlet-purchases/create
-- [x] D1. Subtotal per item (qty x harga beli) realtime, mendukung qty desimal.
-- [x] D2. Grand total semua item di bawah tabel.
-- [x] D3. Tombol "Cek Barang" + modal seperti halaman PO (`pembelians/create`): cari/lihat produk & stok, klik untuk menambah ke baris. Memakai endpoint yang sama (`pembelian.all-products`); modal menampilkan kode, nama, konversi, harga beli, qty (tanpa kolom stok gudang/min stok karena tidak relevan untuk outlet).
-- [x] D4. (revisi: harga di baris & modal = HPP terbaru via endpoint outlet-purchases.latest-hpp; outlet terpilih -> HPP batch terbaru outlet, belum ada batch -> HPP terbaru semua outlet -> harga_beli; ganti outlet ikut update, harga yang diubah manual tidak ditimpa) Pastikan harga di baris terisi dari harga beli/HPP terbaru dan format rupiah (data-currency-input) tetap jalan.
+## 1. Rancangan format nomor (supaya fleksibel)
 
-## Tahap E — /owner-stocks harga beli terbaru
-- [x] E1. `OwnerStockController@getIndexData`: ganti HPP rata-rata tertimbang -> HPP batch terbaru per produk (subquery batch dengan created_at/id terbesar, selaras LatestHpp).
-- [x] E2. Sorting kolom hpp ikut logika baru. Cek: `show` hanya redirect; opname/kartu/history memakai HPP per batch (memang per batch, tidak diubah).
-- [x] E3. Pastikan nilai persediaan/kartu stok TIDAK berubah (HPP per batch tetap untuk pembukuan).
+Pemilik outlet menyusun **template** berupa teks bebas + token. Contoh:
 
-## Tahap F — Dashboard Admin Pusat: khusus hari ini
-- [x] F1. Dashboard & `dashboard.sales-data`: untuk role `admin`, paksa tanggal = hari ini di server (abaikan parameter tanggal).
-- [x] F2. Tampilan: filter tanggal dikunci (disabled/disembunyikan) dengan label "Hari ini".
-- [x] F3. Akuntan & superadmin tetap bebas filter.
+```
+INV/{OUTLET}/{CUST}/{BLN_ROMAWI}/{TAHUN}/{URUT:3}
+→ INV/LUWES/SPPG07/XII/2026/001
 
-## Tahap G — /penjualan: filter terkunci hari ini (admin pusat)
-- [x] G1. `PenjualanFilter::fromRequest`: bila user `admin` -> preset `today`, abaikan preset/tanggal dari request (berlaku untuk data, summary, rekap, export karena satu pintu).
-- [x] G2. View: dropdown periode/tanggal dikunci "Hari ini"; filter lain (outlet, kasir, metode, status, cari) tetap.
-- [x] G3. Cek `penjualan/rekap` (unduh) & `penjualan/{id}/detail` tetap aman.
+{URUT:4}/KWI/{BLN_ROMAWI}/{TAHUN}
+→ 0007/KWI/XII/2026
 
-## Tahap H — Sidebar & Laporan
-- [x] H1. (sidebar.blade.php + LaporanCatalog mengembalikan kosong untuk admin) Sidebar admin pusat: hapus menu Laporan (Gudang & Outlet).
-- [x] H2. (config/laporan.php TIDAK diubah: LaporanCatalog menolak admin & akuntan memakai hak `admin` di config; middleware baru LaporanAccess menolak URL index laporan & export katalog tanpa parameter dokumen -> 403 untuk admin; export per-dokumen berparameter tetap jalan) K3.
-- [x] H3. (tombol export di retur index & stock opname disembunyikan via LaporanCatalog::routeAllowed) Cek tombol/link laporan lain (dashboard, halaman penjualan) agar tidak tampil untuk admin.
-- [x] H4. (max_days akuntan = null) Akuntan: laporan tampil lengkap & tanpa batas filter (termasuk `max_range_days` tidak membatasi bila memang ada batas untuk admin).
+NOTA-{TAHUN2}{BULAN}{HARI}-{URUT:3}
+→ NOTA-261201-012      (jika "geser tanggal" = +1 hari)
+```
 
-## Tahap Z — Uji akhir
-- [ ] Z1. Admin: dashboard & penjualan terkunci hari ini (coba paksa lewat URL ?tanggal_mulai=...), tidak ada Laporan (menu & URL).
-- [ ] Z2. Akuntan: sama dengan admin tapi filter bebas + laporan ada; hapus lewat Permintaan Hapus.
-- [ ] Z3. Superadmin/owner/gudang/kasir tidak terpengaruh.
-- [ ] Z4. Index product, form product, outlet-purchases/create, owner-stocks sesuai permintaan; qty desimal tetap benar.
+### Token yang disediakan
+| Token | Hasil |
+|---|---|
+| `{URUT}` / `{URUT:n}` | Nomor urut, `n` = jumlah digit (padding nol). Contoh `{URUT:3}` → 007 |
+| `{HARI}` | Tanggal 2 digit (01–31) |
+| `{BULAN}` | Bulan angka 2 digit (01–12) |
+| `{BLN_ROMAWI}` | Bulan romawi (I–XII) |
+| `{TAHUN}` / `{TAHUN2}` | 2026 / 26 |
+| `{OUTLET}` | Nama depan outlet (seperti sekarang) |
+| `{KODE_OUTLET}` | Kode singkat outlet (field baru, opsional) |
+| `{CUST}` | Kode Customer (`kode_customer`), fallback singkatan nama (logika yang sudah ada) |
+| teks manual | Huruf, angka, `/ - . _` bebas diketik di template |
+
+### Opsi aturan per outlet
+- **Geser tanggal nomor**: `-1 hari / sama / +1 hari` (wajib ada, dipakai semua token tanggal: `{HARI} {BULAN} {BLN_ROMAWI} {TAHUN}`).
+- **Reset nomor urut**: `Tidak pernah` / `Per bulan` / `Per tahun` (opsional tambahan: `Per hari`). Periode reset dihitung dari tanggal **setelah digeser**.
+- **Nomor urut dihitung per outlet saja** (tidak ada opsi per customer). Tiap outlet menghitung sendiri-sendiri.
+- **Mulai dari nomor**: default 1 (berguna kalau outlet baru lanjut dari nomor manual lama).
+- Tiap outlet punya setting + counter sendiri, jadi **format beda dan hitungan terpisah**.
+
+---
+
+## 2. Rancangan format tampilan tanggal di print
+
+Pengaturan per outlet:
+- **Format tanggal**: pilihan preset, misalnya `01/12/2026`, `1 Desember 2026`, `01 Des 2026`, `01-12-2026`, `2026-12-01`.
+- **Geser Tanggal Invoice**: `-1 / sama / +1`.
+- **Geser Tanggal Pengiriman**: `-1 / sama / +1` (dipisah dari tanggal invoice karena di A4 keduanya ada kotak sendiri).
+- Tanggal di bagian tanda tangan ("Pacitan, 01 Des 2026") ikut aturan Tanggal Invoice. Kota "Pacitan" dan data rekening bank tetap hardcode seperti sekarang.
+- **Jam tidak ditampilkan** di print mana pun (A4, 58, 80, faktur); hanya tanggal.
+- Bulan memakai bahasa Indonesia.
+
+---
+
+## 3. TODO
+
+### Tahap 1 — Database
+- [x] Migration `outlets`: tambah kolom pengaturan
+  - `invoice_template` (string, default = format lama agar outlet lama tidak berubah)
+  - `invoice_date_offset` (tinyint, -1/0/1, default 0)
+  - `invoice_reset` (enum: never, monthly, yearly, daily; default monthly)
+  - `invoice_seq_start` (unsigned int, default 1)
+  - `kode_outlet` (string nullable)
+  - `print_date_format` (string, default `d/m/Y`)
+  - `print_invoice_date_offset` (tinyint, default 0)
+  - `print_ship_date_offset` (tinyint, default 0)
+- [x] Migration `penjualans`: tambah `invoice_number` (string, **nullable** karena nota lama tidak diisi), index `(outlet_id, invoice_number)`; unique per outlet (nilai NULL boleh banyak)
+- [x] Cek skema kolom `code` lama (NOT NULL / unique?) supaya migration dan checkout tidak error
+- [x] Migration tabel counter `invoice_sequences`: `outlet_id`, `period_key` (mis. `2026-12`, `2026`, `all`), `last_number`; unique `(outlet_id, period_key)`
+
+### Tahap 2 — Generator nomor (satu sumber kebenaran)
+- [x] Buat class `App\Support\InvoiceNumber` (atau service) berisi: parser template, resolver token, hitung tanggal ter-offset, hitung `period_key`, ambil + naikkan counter
+- [x] Ambil counter dengan `lockForUpdate()` di dalam transaksi checkout supaya aman saat dua kasir checkout bersamaan dan tidak kembar walau ada soft delete
+- [x] Validasi template: wajib mengandung `{URUT}`, token tidak dikenal ditolak, panjang maksimal, karakter yang tidak aman untuk nomor ditolak
+- [x] Method `preview(Outlet, sampleData)` untuk contoh hasil di form (memakai class yang sama, tidak menulis ulang logika)
+- [x] Hapus `invoiceNumberA4()` dari controller setelah semua dipindah ke generator
+
+### Tahap 3 — Simpan nomor saat checkout
+- [x] `CashierSaleService::checkout()`: panggil generator, isi `penjualans.invoice_number` (di transaksi yang sama dengan pembuatan nota)
+- [x] Kode lama `INV000123` tidak dipakai lagi untuk tampilan. Hapus pembuatan `code` lama dari checkout; bila kolom `code` ternyata wajib diisi (hasil cek skema), isi dengan nilai yang sama dengan `invoice_number`. Kolom tidak dihapus dari database
+- [x] Nomor tidak berubah lagi setelah tersimpan (re-print selalu sama)
+
+### Tahap 4 — Data lama
+- [x] Keputusan: **nota lama dibiarkan**, tidak di-backfill. Aturan baru hanya untuk nota baru
+- [x] Nota lama (`invoice_number` kosong) tetap tampil dengan `code` lama di list, show, print, laporan, dan export (fallback)
+- [x] Counter `invoice_sequences` mulai dari "Mulai dari nomor" di setting outlet; tidak perlu disinkronkan dengan nota lama
+
+### Tahap 5 — Satukan tampilan nomor di semua tempat
+- [x] `PenjualanController@print`: pakai `$penjualan->invoice_number` (tanpa hitung ulang; untuk nota lama pakai `code`)
+- [x] `PenjualanController@data` + `index.blade.php`: kolom nomor di list penjualan membaca `invoice_number`; urut kolom (`sortable`) dan pencarian ikut kolom baru
+- [x] `show.blade.php`, `rekap-pdf.blade.php`, struk 58/80, faktur
+- [x] Laporan & export: `OutletLaporanService`, `DashboardSalesService`, export Excel/PDF, refund penjualan
+- [x] Fallback satu tempat saja (accessor di model, mis. `nomor_tampil` = `invoice_number` ?? `code`) supaya semua layar konsisten
+
+### Tahap 6 — Form pengaturan di menu Outlet (create + edit)
+- [x] Update `Outlet` model (`$fillable`) dan `OutletRequest` (validasi semua field baru)
+- [x] Card baru "Aturan Nomor Invoice" di `outlets/create.blade.php` dan `edit.blade.php`:
+  - input template + tombol token yang bisa diklik untuk menyisipkan di posisi kursor
+  - dropdown geser tanggal, reset urut, mulai dari nomor
+  - **preview langsung** (AJAX ke endpoint preview) supaya hasilnya terlihat sebelum disimpan
+- [x] Card "Tampilan Tanggal Print": format tanggal + geser tanggal invoice + geser tanggal pengiriman, dengan contoh hasil
+- [x] Peringatan di form: mengubah template/reset hanya berlaku untuk nota **baru**, nota lama tidak berubah
+- [x] Outlet lama yang belum diatur otomatis memakai default (format lama, tapi urutan sudah terpisah per outlet)
+
+### Tahap 7 — Tanggal di print
+- [x] Helper tanggal print (format + offset) dipakai oleh `print-a4`, `print` (58/80), `print-faktur`
+- [x] A4: Tanggal Invoice, Tanggal Pengiriman, dan tanggal tanda tangan memakai aturan outlet
+- [x] Struk 58/80 dan faktur: baris Tanggal ikut format yang sama, **tanpa jam** (hapus `H:i`)
+
+### Tahap 8 — Tabel A4 mengikuti jumlah barang
+- [x] `print-a4.blade.php`: hapus baris pengisi (`$minRows = 15` dan loop `filler`) supaya tabel hanya sebanyak barang
+- [x] Ubah `.sheet { min-height: 297mm }` jadi tinggi otomatis, sehingga ringkasan total, bank, dan tanda tangan langsung menempel di bawah tabel (nota 2 barang tidak memakai 1 kertas penuh)
+- [x] Cek nota panjang (banyak barang): header tabel berulang di halaman 2, baris tidak terpotong, blok total + tanda tangan tidak terpisah dari tabel
+- [x] Cek padding atas/bawah halaman ke-2 dst, karena `@page margin: 0` dengan padding di `.sheet` hanya berlaku di sisi awal/akhir dokumen
+- [ ] Uji cetak nyata di printer: nota 1, 2, 10, 15, dan 40 barang (render PDF 2/15/40 barang sudah OK; printer fisik belum)
+
+### Tahap 9 — Pengujian
+- [ ] Dua outlet, customer sama, checkout bergantian → nomor urut **terpisah** per outlet
+- [ ] Nota lama tetap tampil dengan `code` lama dan tidak berubah
+- [ ] Format beda tiap outlet tampil sesuai template masing-masing
+- [ ] Nomor di list = nomor di A4 = nomor di 58/80/faktur = nomor di laporan/export
+- [ ] Geser tanggal +1 / -1 → token tanggal di nomor benar, termasuk **pergantian bulan/tahun** (31 Des +1 → Januari tahun depan, dan reset urut mengikuti)
+- [ ] Reset per bulan, per tahun, tidak reset → urut kembali ke 1 / lanjut sesuai aturan
+- [ ] Dua kasir checkout bersamaan → tidak ada nomor kembar
+- [ ] Hapus nota lalu checkout lagi → nomor tidak kembar dan nomor nota lain tidak bergeser (nomor yang terhapus tidak dipakai ulang)
+- [ ] Re-print nota lama → nomor tidak berubah walau template outlet sudah diganti
+- [ ] Format tanggal print + offset di semua ukuran kertas
+- [ ] Template tidak valid (tanpa `{URUT}`, token salah) → ditolak dengan pesan jelas
+
+---
+
+## 4. Keputusan (sudah dijawab)
+
+1. **Dasar bulan/tahun untuk reset urut** → pakai yang paling proper: tanggal **setelah digeser**, supaya nomor yang tercetak dan reset urut selalu konsisten.
+2. **Kolom `code` (INV000123)** → semua layar memakai `invoice_number`. `code` lama tidak dipakai lagi.
+3. **Nota lama** → dibiarkan (tidak di-backfill). Aturan baru hanya untuk nota baru.
+4. **Urut per customer** → tidak ada. Nomor urut dihitung **per outlet saja**, tiap outlet sendiri-sendiri.
+5. **Jam di print** → dibuang, hanya tanggal.
+6. **Kota tanda tangan dan rekening bank** → tetap hardcode seperti sekarang.
+
+---
+
+## 5. Catatan implementasi
+
+- File baru: `app/Support/InvoiceNumber.php` (generator + validasi + preview + format tanggal print), 3 migration `2026_11_30_1500xx_*`, `resources/views/outlets/_invoice-settings.blade.php`.
+- Endpoint preview: `POST /outlet-invoice-preview` (`outlet.invoice-preview`).
+- `Penjualan::nomor_tampil` = `invoice_number` ?? `code`; dipakai di list, show, print, laporan, export, refund, dashboard. Pencarian list mencari di `invoice_number` dan `code`.
+- Kolom `code` tidak diisi lagi saat checkout (kolomnya nullable, jadi aman).
+- "Mulai dari nomor" berlaku untuk periode pertama outlet saja (saat belum ada counter); periode berikutnya (bulan/tahun baru) mulai dari 1.
+- Tabel A4: margin atas/bawah dipindah ke `@page { margin: 10mm 0 }` supaya berlaku di tiap halaman; kalibrasi jarak atas/bawah ada di situ.
+- Struk 58/80: baris "Jam Cetak" dan "Tgl Cetak" ikut dihapus (jam tidak ditampilkan di print mana pun).

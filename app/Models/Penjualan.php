@@ -11,6 +11,7 @@ class Penjualan extends Model
 
     protected $fillable = [
         'code',
+        'invoice_number',
         'customer_id',
         'outlet_id',
         'kasir_id',
@@ -44,6 +45,15 @@ class Penjualan extends Model
         'paid_amount' => 'float',
         'change_amount' => 'float',
     ];
+
+    /**
+     * Nomor yang ditampilkan di semua layar (list, show, print, laporan, export).
+     * Nota lama (invoice_number kosong) jatuh ke `code` lama.
+     */
+    public function getNomorTampilAttribute(): ?string
+    {
+        return $this->invoice_number ?: $this->code;
+    }
 
     public function customer()
     {

@@ -103,6 +103,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|
     Route::resource('/kas', KasController::class);
     Route::get('/outlet/{outlet}/products', [ProductController::class, 'outletProducts'])
         ->name('outlet.products');
+    Route::post('/outlet-invoice-preview', [OutletController::class, 'invoicePreview'])->name('outlet.invoice-preview');
     Route::resource('/outlet', OutletController::class);
     Route::get('/outlet/{outlet_id}/kas', [OutletController::class, 'getKas']);
     Route::resource('/supplier', SupplierController::class);

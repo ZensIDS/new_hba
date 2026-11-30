@@ -12,6 +12,7 @@ use App\Services\CashierSaleService;
 use App\Exports\PenjualanRekapExport;
 use App\Services\OutletLaporanService;
 use App\Services\SaleDeletionService;
+use App\Support\InvoiceNumber;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Maatwebsite\Excel\Facades\Excel;
@@ -103,7 +104,7 @@ class PenjualanController extends Controller
         // kolom tabel => [ekspresi urut, tabel join yang dibutuhkan]
         $sortable = [
             1 => ['penjualans.created_at', null],
-            2 => ['penjualans.code', null],
+            2 => ['COALESCE(penjualans.invoice_number, penjualans.code)', null],
             3 => ['users.name', 'users'],
             4 => ['cashier_shifts.name', 'cashier_shifts'],
             6 => [$methodSql, 'payment_methods'],
@@ -157,7 +158,7 @@ class PenjualanController extends Controller
             $aksi = '<a class="btn btn-xs btn-info" href="'.e(route('penjualan.show', $p->id)).'"><i class="fa fa-eye"></i> Show</a> '
                 .'<a class="btn btn-xs btn-warning" href="'.e(route('penjualan.print', $p->id)).'"><i class="fa fa-print"></i> Re-Print</a>';
             if ($canDelete) {
-                $aksi .= ' <form action="'.e(route('penjualan.destroy', $p->id)).'" method="post" style="display:inline;" data-delete-label="penjualan '.e($p->code).'">'
+                $aksi .= ' <form action="'.e(route('penjualan.destroy', $p->id)).'" method="post" style="display:inline;" data-delete-label="penjualan '.e($p->nomor_tampil).'">'
                     .csrf_field().method_field('delete')
                     .'<button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-trash"></i> Hapus</button>'
                     .'</form>';
@@ -166,7 +167,7 @@ class PenjualanController extends Controller
             return [
                 'id'          => $p->id,
                 'tanggal'     => $p->created_at?->format('d/m/Y H:i') ?? '-',
-                'code'        => $p->code,
+                'code'        => $p->nomor_tampil,
                 'customer'    => $p->customer?->name ?? 'Umum',
                 'shift'       => $p->cashierShift?->name ?? '-',
                 'item_count'  => (int) $p->items_count,
@@ -309,14 +310,17 @@ class PenjualanController extends Controller
         // paper=a4     -> nota/invoice A4 (portrait) untuk printer biasa (inkjet/laser)
         $paper = request('paper');
 
-        // Nomor invoice yang sama dipakai di semua ukuran nota (58 / 80 / faktur / A4).
-        $invoiceNumber = $this->invoiceNumberA4($penjualan);
+        // Nomor invoice dibaca dari database (dibuat sekali saat checkout); nota lama jatuh ke `code`.
+        // Tanggal print memakai format + geser tanggal per outlet.
+        $invoiceNumber = $penjualan->nomor_tampil;
+        $printDates = $this->printDates($penjualan);
 
         if ($paper === 'a4') {
             return view('penjualan.print-a4', [
                 'penjualan' => $penjualan,
                 'banks' => \App\Models\Bank::orderBy('id')->limit(3)->get(),
                 'invoiceNumber' => $invoiceNumber,
+                'printDates' => $printDates,
             ]);
         }
 
@@ -325,57 +329,26 @@ class PenjualanController extends Controller
         return view($view, [
             'penjualan' => $penjualan,
             'invoiceNumber' => $invoiceNumber,
+            'printDates' => $printDates,
         ]);
     }
 
-    /**
-     * Nomor invoice untuk nota (semua ukuran): INV/[nama depan outlet]/[singkatan customer]/[bulan romawi]/[tahun]/[urut]
-     * Nomor urut = urutan nota customer tsb dalam bulan yang sama (dihitung dari created_at lalu id).
-     * Dihitung saat cetak (tidak disimpan), jadi kode nota asli ($penjualan->code) tidak berubah.
-     */
-    private function invoiceNumberA4(Penjualan $penjualan): string
+    /** Tanggal untuk print (tanpa jam): invoice, pengiriman, dan tanda tangan, sesuai aturan outlet. */
+    private function printDates(Penjualan $penjualan): array
     {
-        $date = $penjualan->created_at ?? now();
+        $outlet = $penjualan->outlet;
+        $at = $penjualan->created_at;
+        $format = $outlet?->print_date_format ?: 'd/m/Y';
+        $invoiceOffset = (int) ($outlet?->print_invoice_date_offset ?? 0);
+        $shipOffset = (int) ($outlet?->print_ship_date_offset ?? 0);
 
-        $outletFirst = preg_split('/\s+/', trim((string) ($penjualan->outlet?->name ?? 'LUWES')))[0] ?: 'LUWES';
-        $outletFirst = mb_strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $outletFirst) ?: 'LUWES');
+        $invoice = InvoiceNumber::formatPrintDate($at, $format, $invoiceOffset);
 
-        // Pakai Kode Customer (diisi di menu Customer). Bila kode belum diisi, jatuh ke singkatan nama.
-        $abbr = mb_strtoupper(preg_replace('/[^A-Za-z0-9\-]/', '', (string) ($penjualan->customer?->kode_customer ?? '')));
-        if ($abbr === '') {
-            $customerName = $penjualan->customer?->name ?? 'Umum';
-            foreach (preg_split('/[^A-Za-z0-9]+/', $customerName, -1, PREG_SPLIT_NO_EMPTY) as $word) {
-                // Kata angka (07) atau kata kapital semua (SPPG) dipakai utuh; kata biasa diambil huruf depannya.
-                $isWhole = ctype_digit($word) || (strlen($word) > 1 && $word === strtoupper($word));
-                $abbr .= $isWhole ? $word : mb_strtoupper(mb_substr($word, 0, 1));
-            }
-            $abbr = $abbr !== '' ? $abbr : 'UMUM';
-        }
-
-        $query = Penjualan::query()
-            ->whereYear('created_at', $date->year)
-            ->whereMonth('created_at', $date->month)
-            ->where(function ($q) use ($penjualan, $date) {
-                $q->where('created_at', '<', $date)
-                    ->orWhere(function ($q2) use ($penjualan, $date) {
-                        $q2->where('created_at', $date)->where('id', '<=', $penjualan->id);
-                    });
-            });
-
-        $penjualan->customer_id
-            ? $query->where('customer_id', $penjualan->customer_id)
-            : $query->whereNull('customer_id');
-
-        $sequence = max(1, $query->count());
-
-        return implode('/', [
-            'INV',
-            $outletFirst,
-            $abbr,
-            ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$date->month - 1],
-            $date->format('Y'),
-            str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
-        ]);
+        return [
+            'invoice' => $invoice,
+            'ship' => InvoiceNumber::formatPrintDate($at, $format, $shipOffset),
+            'sign' => $invoice, // tanggal tanda tangan ikut Tanggal Invoice
+        ];
     }
 
     // public function edit(Penjualan $penjualan)

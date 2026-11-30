@@ -6,6 +6,7 @@ use App\Http\Requests\OutletRequest;
 use App\Models\CashierSession;
 use App\Models\Kas;
 use App\Models\Outlet;
+use App\Support\InvoiceNumber;
 use App\Support\OutletAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +18,23 @@ class OutletController extends Controller
         $kas = Kas::where('outlet_id', $outlet_id)->get();
 
         return response()->json($kas);
+    }
+
+    /** Preview nomor invoice + tanggal print untuk form pengaturan (memakai class generator yang sama). */
+    public function invoicePreview(Request $request)
+    {
+        $errors = InvoiceNumber::validateTemplate($request->input('invoice_template'));
+        $now = now();
+
+        return response()->json([
+            'valid' => empty($errors),
+            'errors' => $errors,
+            'preview' => empty($errors) ? InvoiceNumber::preview($request->only([
+                'name', 'invoice_template', 'invoice_date_offset', 'kode_outlet', 'invoice_seq_start',
+            ]), $now) : null,
+            'date_invoice' => InvoiceNumber::formatPrintDate($now, $request->input('print_date_format'), (int) $request->input('print_invoice_date_offset', 0)),
+            'date_ship' => InvoiceNumber::formatPrintDate($now, $request->input('print_date_format'), (int) $request->input('print_ship_date_offset', 0)),
+        ]);
     }
 
     public function index()

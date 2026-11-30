@@ -68,7 +68,7 @@
                 <tr class="{{ $i % 2 ? 'alt' : '' }}">
                     <td class="tc">{{ $i + 1 }}</td>
                     <td>{{ $p->created_at?->format('d/m/Y H:i') }}</td>
-                    <td>{{ $p->code }}</td>
+                    <td>{{ $p->nomor_tampil }}</td>
                     <td>{{ $p->outlet?->name ?? '-' }}</td>
                     <td>{{ $p->kasir?->name ?? '-' }}@if ($p->cashierShift?->name) ({{ $p->cashierShift->name }})@endif</td>
                     <td class="tc">{{ $p->items_count }}</td>

@@ -34,7 +34,7 @@
                             <tr>
                                 <td>{{ $refund->created_at?->format('d/m/Y H:i') }}</td>
                                 <td>{{ $refund->code }}</td>
-                            <td>{{ $refund->penjualan?->code ?? 'Retur tanpa nota' }}</td>
+                            <td>{{ $refund->penjualan?->nomor_tampil ?? 'Retur tanpa nota' }}</td>
                                 <td>
                                     @foreach ($refund->items->where('type', 'return') as $item)
                                         {{ $item->product?->name ?? '-' }} × @qty($item->qty)<br>

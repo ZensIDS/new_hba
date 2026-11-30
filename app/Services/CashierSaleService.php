@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Outlet;
 use App\Models\OutletPrice;
 use App\Models\OwnerStock;
 use App\Models\PaymentMethod;
@@ -9,6 +10,7 @@ use App\Models\Penjualan;
 use App\Models\Transaction;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
+use App\Support\InvoiceNumber;
 use App\Support\Qty;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
@@ -145,18 +147,20 @@ class CashierSaleService
             // Metode pembayaran selalu default (id 1); input dari client diabaikan.
             $paymentMethod = PaymentMethod::find(self::DEFAULT_PAYMENT_METHOD_ID);
 
-            $lastOrder = Penjualan::where('outlet_id', $outletId)
-                ->lockForUpdate()
-                ->latest('id')
-                ->first();
-            $nextNumber = $lastOrder ? ((int) preg_replace('/\D+/', '', (string) $lastOrder->code) + 1) : 1;
-            $code = 'INV'.str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
+            // Nomor invoice dibuat sekali di sini (counter per outlet, dikunci di transaksi ini),
+            // disimpan, lalu dibaca semua layar. Kolom `code` lama tidak diisi lagi (nullable).
+            $customerId = filled($data['customer_id'] ?? null)
+                ? $data['customer_id']
+                : \App\Models\User::defaultCustomer()->id;
+            $invoiceNumber = InvoiceNumber::generate(
+                Outlet::findOrFail($outletId),
+                \App\Models\User::find($customerId),
+                now()
+            );
 
             $order = Penjualan::create([
-                'code' => $code,
-                'customer_id' => filled($data['customer_id'] ?? null)
-                    ? $data['customer_id']
-                    : \App\Models\User::defaultCustomer()->id,
+                'invoice_number' => $invoiceNumber,
+                'customer_id' => $customerId,
                 'outlet_id' => $outletId,
                 'kasir_id' => $user->getAuthIdentifier(),
                 'cashier_session_id' => null,
@@ -208,7 +212,7 @@ class CashierSaleService
                     Penjualan::class,
                     $order->id,
                     $user,
-                    "Penjualan {$order->code} - {$product->name}"
+                    "Penjualan {$order->nomor_tampil} - {$product->name}"
                 );
             }
 

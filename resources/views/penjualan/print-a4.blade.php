@@ -45,12 +45,17 @@
         $tanggal = optional($penjualan->created_at);
         $banks = $banks ?? collect();
 
-        // Jumlah baris minimal supaya tabel terlihat penuh seperti format Excel (baris kosong sebagai pengisi).
-        $minRows = 15;
-        $fillerRows = max(0, $minRows - $items->count());
+        // Tanggal print (format + geser per outlet) disiapkan controller; fallback bila view dipanggil tanpa itu.
+        $printDates = $printDates ?? [
+            'invoice' => $tanggal?->format('d/m/Y'),
+            'ship' => $tanggal?->format('d/m/Y'),
+            'sign' => $tanggal?->format('d/m/Y'),
+        ];
     @endphp
     <style>
-        @page { size: A4 portrait; margin: 0; }
+        /* Margin atas/bawah dipasang di @page (bukan padding .sheet) supaya berlaku di SETIAP halaman
+           saat nota panjang. KALIBRASI jarak atas/bawah di sini; jarak kiri/kanan lewat --pad-x. */
+        @page { size: A4 portrait; margin: 10mm 0; }
         :root {
             --navy: #12305f;
             --navy-soft: #1f3f73;
@@ -73,11 +78,9 @@
         }
         .sheet {
             width: 210mm;
-            min-height: 297mm;
+            /* tinggi mengikuti isi: nota 2 barang tidak memakai 1 kertas penuh */
             margin: 0 auto;
-            padding: var(--pad-y) var(--pad-x);
-            display: flex;
-            flex-direction: column;
+            padding: 0 var(--pad-x);
         }
         .bold { font-weight: bold; }
         .right { text-align: right; }
@@ -120,7 +123,6 @@
         table.items tbody td { background: var(--gray-row); padding: 1.6mm 2mm; border-top: 1px solid #fff; border-left: 1px solid #fff; vertical-align: top; font-size: 10.5pt; }
         table.items tbody td:first-child { border-left: none; }
         table.items tbody tr { page-break-inside: avoid; }
-        table.items tbody tr.filler td { height: 7.4mm; }
         .c-no { width: 10mm; text-align: center; }
         .c-qty { width: 18mm; text-align: right; }
         .c-sat { width: 18mm; text-align: center; }
@@ -131,6 +133,7 @@
         .disc-note { font-size: 8.5pt; color: #333; }
 
         /* ===== Note & Total ===== */
+        .closing { break-inside: avoid; page-break-inside: avoid; }
         .summary { display: flex; margin-top: 0; page-break-inside: avoid; }
         .note-col { flex: 1 1 auto; }
         .note-bar { background: var(--navy); color: #fff; font-weight: bold; padding: 2mm 3mm; font-size: 11pt; }
@@ -159,12 +162,11 @@
         .sign .box .stempel-ttd { left: 50%; top: 0; transform: translateX(-50%); max-width: 100%; max-height: 34mm; mix-blend-mode: multiply; }
         .sign .box .ttd { left: 20mm; top: 2mm; width: 40mm; }
         .sign .name { border-top: 1px solid #000; padding-top: 1mm; margin: 0 6mm; font-weight: normal; font-size: 10pt; }
-        .page-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 9pt; color: #333; }
 
         /* ===== Tampilan layar saja ===== */
         @media screen {
             body { background: #e9ecef; }
-            .sheet { background: #fff; box-shadow: 0 0 8px rgba(0,0,0,.25); margin: 8px auto; }
+            .sheet { background: #fff; box-shadow: 0 0 8px rgba(0,0,0,.25); margin: 8px auto; padding: var(--pad-y) var(--pad-x); }
         }
         .no-print { margin: 0.6cm auto 1cm; width: 100%; max-width: 12cm; font-family: Arial, sans-serif; font-size: 14px; }
         .no-print a, .no-print button { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid #777; background: #fff; color: #000; font: inherit; text-align: center; text-decoration: none; cursor: pointer; border-radius: 4px; }
@@ -209,7 +211,7 @@
                 <th>Tanggal Invoice</th>
             </tr>
             <tr>
-                <td class="dark">{{ $tanggal?->format('d/m/Y') }}</td>
+                <td class="dark">{{ $printDates['invoice'] }}</td>
             </tr>
         </table>
     </div>
@@ -228,7 +230,7 @@
         </div>
         <div class="ship">
             <div class="h">Tanggal Pengiriman</div>
-            <div class="v">{{ $tanggal?->format('d/m/Y') }}</div>
+            <div class="v">{{ $printDates['ship'] }}</div>
         </div>
     </div>
 
@@ -266,15 +268,11 @@
                     <td class="c-total">{{ $money($lineBase($item)) }}</td>
                 </tr>
             @endforeach
-            @for ($i = 0; $i < $fillerRows; $i++)
-                <tr class="filler">
-                    <td class="c-no">&nbsp;</td><td></td><td class="c-qty"></td><td class="c-sat"></td><td class="c-price"></td><td class="c-total">-</td>
-                </tr>
-            @endfor
         </tbody>
     </table>
 
-    {{-- Note + Total --}}
+    {{-- Note + Total + tanda tangan: satu blok, tidak dipecah antar halaman --}}
+    <div class="closing">
     <div class="summary">
         <div class="note-col">
             <div class="note-bar">Note:</div>
@@ -309,7 +307,7 @@
             </table>
         </div>
         <div class="sign">
-            <div class="place">Pacitan, &nbsp;{{ $tanggal?->translatedFormat('d M Y') }}</div>
+            <div class="place">Pacitan, &nbsp;{{ $printDates['sign'] }}</div>
             <div class="box">
                 @if ($penjualan->outlet?->stempel_ttd)
                     <img class="stempel-ttd" src="{{ asset($penjualan->outlet->stempel_ttd) }}" alt="Stempel & TTD">
@@ -318,6 +316,8 @@
             <div class="name">Hormat Kami</div>
         </div>
     </div>
+
+    </div>{{-- /.closing --}}
 
 </div>{{-- /.sheet --}}
 

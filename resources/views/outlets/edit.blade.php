@@ -101,6 +101,7 @@
                                     </div>
                                 @enderror
                             </div>
+                            @include('outlets._invoice-settings', ['outlet' => $outlet])
                         </div><!-- /.box-body -->
 
                         <div class="box-footer">

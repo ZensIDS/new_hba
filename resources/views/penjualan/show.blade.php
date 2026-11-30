@@ -20,7 +20,7 @@
                             <thead>
                                 <tr>
                                     <td colspan="2">Kode Invoice</td>
-                                    <td colspan="2">{{ $penjualan->code }}</td>
+                                    <td colspan="2">{{ $penjualan->nomor_tampil }}</td>
                                 </tr>
                                 <tr>
                                     <td colspan="2">Customer</td>

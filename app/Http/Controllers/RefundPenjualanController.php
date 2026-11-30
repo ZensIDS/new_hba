@@ -62,7 +62,9 @@ class RefundPenjualanController extends Controller
             ->where(function ($query) {
                 $query->where('status', 'paid')->orWhereNull('status');
             })
-            ->when($search !== '', fn ($query) => $query->where('code', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->where('invoice_number', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%")))
             ->latest('created_at')
             ->latest('id')
             ->limit(50)
@@ -79,7 +81,7 @@ class RefundPenjualanController extends Controller
         return response()->json($sales->map(function (Penjualan $sale) use ($returned) {
             return [
                 'id' => $sale->id,
-                'code' => $sale->code,
+                'code' => $sale->nomor_tampil,
                 'date' => optional($sale->created_at)->format('d/m/Y H:i'),
                 'total' => (float) ($sale->grand_total ?? $sale->total ?? 0),
                 'items' => $sale->items->map(function (PenjualanItem $item) use ($returned) {

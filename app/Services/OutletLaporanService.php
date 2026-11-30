@@ -82,7 +82,7 @@ class OutletLaporanService
 
             $transactions->push([
                 'date' => $sale->created_at,
-                'invoice' => $sale->code,
+                'invoice' => $sale->nomor_tampil,
                 'outlet' => $sale->outlet?->name ?? '-',
                 'cashier' => $this->cashierName($sale),
                 'payment_method' => $this->paymentMethod($sale),
@@ -109,7 +109,7 @@ class OutletLaporanService
                 $replacementTotal += $subtotal;
                 $rows->push($this->saleRow($refund->penjualan, $item->product, [
                     'date' => $refund->created_at,
-                    'invoice' => $refund->penjualan?->code ?? $refund->code,
+                    'invoice' => $refund->penjualan?->nomor_tampil ?? $refund->code,
                     'outlet' => $refund->outlet?->name ?? '-',
                     'cashier' => $this->cashierName($refund->penjualan),
                     'qty' => $qty,
@@ -123,7 +123,7 @@ class OutletLaporanService
             if ($replacementTotal > 0) {
                 $transactions->push([
                     'date' => $refund->created_at,
-                    'invoice' => $refund->penjualan?->code ?? $refund->code,
+                    'invoice' => $refund->penjualan?->nomor_tampil ?? $refund->code,
                     'outlet' => $refund->outlet?->name ?? '-',
                     'cashier' => $this->cashierName($refund->penjualan),
                     'payment_method' => $refund->payment_method_name ?: $this->paymentMethod($refund->penjualan),
@@ -275,7 +275,7 @@ class OutletLaporanService
                 $rows->push([
                     'tanggal' => $refund->created_at,
                     'kode_retur' => $refund->code,
-                    'invoice' => $refund->penjualan?->code ?? '-',
+                    'invoice' => $refund->penjualan?->nomor_tampil ?? '-',
                     'outlet' => $refund->outlet?->name ?? '-',
                     'petugas' => $refund->user?->name ?? '-',
                     'barang_retur' => $returned?->product?->name ?? '-',
@@ -560,7 +560,7 @@ class OutletLaporanService
     {
         return [
             'tanggal' => $values['date'] ?? $sale?->created_at,
-            'invoice' => $values['invoice'] ?? $sale?->code ?? '-',
+            'invoice' => $values['invoice'] ?? $sale?->nomor_tampil ?? '-',
             'outlet' => $values['outlet'] ?? $sale?->outlet?->name ?? '-',
             'kasir' => $values['cashier'] ?? $this->cashierName($sale),
             'barcode' => $product?->code ?? '-',
