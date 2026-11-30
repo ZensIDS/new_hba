@@ -73,8 +73,8 @@
                 <div class="row">
                     <div class="col-md-3 col-sm-6">
                         <div class="form-group">
-                            <label for="f-preset">Periode</label>
-                            <select id="f-preset" class="form-control">
+                            <label for="f-preset">Periode @if ($periodLocked ?? false)<small class="text-muted"><i class="fa fa-lock"></i> dikunci</small>@endif</label>
+                            <select id="f-preset" class="form-control" @disabled($periodLocked ?? false)>
                                 @foreach ($presets as $key => $label)
                                     <option value="{{ $key }}" @selected($filter->preset === $key)>{{ $label }}</option>
                                 @endforeach

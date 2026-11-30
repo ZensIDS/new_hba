@@ -51,6 +51,14 @@ class OutletController extends Controller
             $data['logo'] = 'storage/logos/'.$fileName;
         }
 
+        unset($data['stempel_ttd']);
+        if ($request->hasFile('stempel_ttd')) {
+            $file = $request->file('stempel_ttd');
+            $fileName = time().'_stempel.'.$file->getClientOriginalExtension();
+            $file->storeAs('public/stempel', $fileName);
+            $data['stempel_ttd'] = 'storage/stempel/'.$fileName;
+        }
+
         Outlet::create($data);
 
         return redirect(route('outlet.index'))->with('toast_success', 'Berhasil Menyimpan Data!');
@@ -88,6 +96,16 @@ class OutletController extends Controller
             $file->storeAs('public/logos', $fileName);
             $data['logo'] = 'storage/logos/'.$fileName;
         }
+        unset($data['stempel_ttd']); // nilai lama tidak ditimpa bila tidak upload baru
+        if ($request->hasFile('stempel_ttd')) {
+            if ($outlet->stempel_ttd) {
+                Storage::delete(str_replace('storage', 'public', $outlet->stempel_ttd));
+            }
+            $file = $request->file('stempel_ttd');
+            $fileName = time().'_stempel.'.$file->getClientOriginalExtension();
+            $file->storeAs('public/stempel', $fileName);
+            $data['stempel_ttd'] = 'storage/stempel/'.$fileName;
+        }
         $outlet->update($data);
 
         return redirect(route('outlet.index'))->with('toast_success', 'Berhasil Menyimpan Data!');
@@ -107,6 +125,10 @@ class OutletController extends Controller
         // Delete the image file
         if ($outlet->logo) {
             Storage::delete(str_replace('storage', 'public', $outlet->logo));
+        }
+
+        if ($outlet->stempel_ttd) {
+            Storage::delete(str_replace('storage', 'public', $outlet->stempel_ttd));
         }
 
         $outlet->delete();

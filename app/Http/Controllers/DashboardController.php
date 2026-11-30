@@ -38,6 +38,8 @@ class DashboardController extends Controller
             // admin-gudang: blok gudang tampil langsung; role lain: ringkas (dibuka manual)
             'gudangOpen'   => $user->role === 'admin-gudang',
             'outletBound'  => in_array($user->role, ['staff-outlet', 'kasir'], true),
+            // Admin Pusat: periode dikunci HARI INI (dipaksa juga di server, lihat salesData()).
+            'periodLocked' => $user->hasPeriodLock(),
             'outlets'      => $showSales ? OutletAccess::outlets() : collect(),
         ];
 
@@ -217,8 +219,14 @@ class DashboardController extends Controller
         abort_unless($user->canSeeSalesDashboard(), 403, 'Tidak punya akses dashboard penjualan.');
 
         $today = now()->startOfDay();
-        $start = $this->parseDate($request->input('tanggal_mulai')) ?? $today->copy()->startOfMonth();
-        $end   = $this->parseDate($request->input('tanggal_selesai')) ?? $today->copy();
+        if ($user->hasPeriodLock()) {
+            // Admin Pusat: parameter tanggal dari klien diabaikan, selalu hari ini.
+            $start = $today->copy();
+            $end   = $today->copy();
+        } else {
+            $start = $this->parseDate($request->input('tanggal_mulai')) ?? $today->copy()->startOfMonth();
+            $end   = $this->parseDate($request->input('tanggal_selesai')) ?? $today->copy();
+        }
         if ($end->lt($start)) {
             [$start, $end] = [$end, $start];
         }

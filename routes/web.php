@@ -57,7 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|akuntan'])->group(function () {
+Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|akuntan', \App\Http\Middleware\LaporanAccess::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/sales-data', [DashboardController::class, 'salesData'])->name('dashboard.sales-data');
     Route::get('/setting', [DashboardController::class, 'setting'])->name('setting');
@@ -120,6 +120,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|
     Route::resource('/outlet-prices', App\Http\Controllers\OutletPriceController::class)->except(['show']);
     Route::get('/outlet-prices/products/search', [App\Http\Controllers\OutletPriceController::class, 'searchProducts'])->name('outlet-prices.products.search');
     Route::get('/outlet-prices/preview-hpp', [App\Http\Controllers\OutletPriceController::class, 'previewHpp'])->name('outlet-prices.preview-hpp');
+    Route::get('/outlet-purchases/latest-hpp', [App\Http\Controllers\OutletPurchaseController::class, 'latestHpp'])->name('outlet-purchases.latest-hpp');
     Route::resource('/outlet-purchases', App\Http\Controllers\OutletPurchaseController::class)->only(['index', 'create', 'store', 'show']);
     Route::get('/owner-stock-kartu', [App\Http\Controllers\OwnerStockController::class, 'kartu'])->name('owner-stocks.kartu');
     Route::get('/owner-stock-kartu/data', [App\Http\Controllers\OwnerStockController::class, 'getKartuData'])->name('owner-stocks.kartu.data');

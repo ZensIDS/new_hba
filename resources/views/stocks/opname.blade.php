@@ -76,6 +76,7 @@
                                class="btn btn-sm btn-default">
                                 <i class="fa fa-file-excel-o"></i> Export Template
                             </a>
+                            @if (\App\Support\LaporanCatalog::routeAllowed('laporan.stock-opname'))
                             <form method="GET" action="{{ route('laporan.stock-opname') }}" style="display:inline;">
                                 <input type="hidden" name="tanggal" id="exportTanggal" value="{{ date('Y-m-d') }}" />
                                 <input type="hidden" name="lokasi" id="exportLokasi" value="" />
@@ -83,6 +84,7 @@
                                     <i class="fa fa-file-excel-o"></i> Export Laporan
                                 </button>
                             </form>
+                            @endif
                         </div>
                     </div>
                 </div>

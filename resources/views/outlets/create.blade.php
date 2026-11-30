@@ -86,6 +86,16 @@
                                 @enderror
                             </div>
                             <div class="form-group">
+                                <label for="">Stempel & Tanda Tangan (untuk cetak Invoice A4)</label>
+                                <input type="file" class="form-control" name="stempel_ttd" accept="image/png,image/jpeg,image/webp">
+                                <small class="text-muted">Gambar stempel + tanda tangan outlet ini. PNG/JPG, maks 2 MB. Kosongkan jika tidak diganti.</small>
+                                @error('stempel_ttd')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            <div class="form-group">
                                 <label for="">Deskripsi</label>
                                 <input type="text" class="form-control" name="desc"
                                     value="{{ old('desc') }}" placeholder="Masukkan Deskripsi">

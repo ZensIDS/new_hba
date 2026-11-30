@@ -156,6 +156,7 @@
         .sign .box { position: relative; height: 34mm; }
         .sign .box img { position: absolute; }
         .sign .box .stamp { left: 2mm; top: 3mm; width: 30mm; opacity: .9; }
+        .sign .box .stempel-ttd { left: 50%; top: 0; transform: translateX(-50%); max-width: 100%; max-height: 34mm; mix-blend-mode: multiply; }
         .sign .box .ttd { left: 20mm; top: 2mm; width: 40mm; }
         .sign .name { border-top: 1px solid #000; padding-top: 1mm; margin: 0 6mm; font-weight: normal; font-size: 10pt; }
         .page-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 9pt; color: #333; }
@@ -309,7 +310,11 @@
         </div>
         <div class="sign">
             <div class="place">Pacitan, &nbsp;{{ $tanggal?->translatedFormat('d M Y') }}</div>
-            <div class="box"></div>{{-- ruang kosong untuk tanda tangan & stempel basah --}}
+            <div class="box">
+                @if ($penjualan->outlet?->stempel_ttd)
+                    <img class="stempel-ttd" src="{{ asset($penjualan->outlet->stempel_ttd) }}" alt="Stempel & TTD">
+                @endif
+            </div>{{-- stempel & TTD per outlet; kosong bila belum diupload (untuk stempel basah) --}}
             <div class="name">Hormat Kami</div>
         </div>
     </div>
@@ -318,7 +323,7 @@
         @if ($penjualan->outlet?->footer)
             {!! $penjualan->outlet->footer !!}
         @else
-            Harga Barang Sudah termasuk PPN &mdash; Terima Kasih Atas Kunjungan Anda
+            Harga Barang Sudah termasuk PPN
         @endif
     </div>
 

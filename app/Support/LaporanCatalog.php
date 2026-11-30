@@ -20,13 +20,25 @@ class LaporanCatalog
         $user ??= auth()->user();
         $role = $user?->role;
 
+        // Tahap H: Admin Pusat tidak punya akses Laporan sama sekali (menu & URL).
+        if ($user?->isAdmin()) {
+            return [];
+        }
+
+        // Akuntan = laporan lengkap seperti yang selama ini dimiliki Admin Pusat di config
+        // (cukup `admin` atau `akuntan` tercantum di roles laporan).
+        $isAkuntan = (bool) $user?->isAkuntan();
+
         $result = [];
 
         foreach (config("laporan.groups.$kind", []) as $key => $group) {
             $reports = [];
 
             foreach ($group['reports'] as $id => $report) {
-                if (! in_array($role, $report['roles'] ?? [], true)) {
+                $roles = $report['roles'] ?? [];
+                $allowed = in_array($role, $roles, true)
+                    || ($isAkuntan && in_array('admin', $roles, true));
+                if (! $allowed) {
                     continue;
                 }
                 if (! Route::has($report['xls'])) {
@@ -46,6 +58,10 @@ class LaporanCatalog
                 $report['max_days'] = array_key_exists('max_days', $report)
                     ? $report['max_days']
                     : config('laporan.max_range_days');
+                // Tahap H4: Akuntan bebas rentang tanggal (tanpa batas maksimal hari).
+                if ($isAkuntan) {
+                    $report['max_days'] = null;
+                }
 
                 $reports[] = $report;
             }
@@ -74,5 +90,44 @@ class LaporanCatalog
     public static function showPdf(): bool
     {
         return (bool) config('laporan.show_pdf', false);
+    }
+
+    /**
+     * Nama route (xls & pdf) semua laporan di config/laporan.php.
+     *
+     * @return array<int, string>
+     */
+    public static function catalogRoutes(): array
+    {
+        $names = [];
+
+        foreach (['gudang', 'outlet'] as $kind) {
+            foreach (config("laporan.groups.$kind", []) as $group) {
+                foreach ($group['reports'] ?? [] as $report) {
+                    foreach (['xls', 'pdf'] as $key) {
+                        if (! empty($report[$key])) {
+                            $names[] = $report[$key];
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * Apakah user boleh memakai export laporan (route bernama) ini.
+     * Admin Pusat ditolak untuk semua route yang terdaftar di katalog laporan.
+     */
+    public static function routeAllowed(string $routeName, ?User $user = null): bool
+    {
+        $user ??= auth()->user();
+
+        if ($user?->isAdmin() && in_array($routeName, self::catalogRoutes(), true)) {
+            return false;
+        }
+
+        return true;
     }
 }

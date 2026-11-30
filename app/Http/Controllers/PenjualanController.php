@@ -79,8 +79,11 @@ class PenjualanController extends Controller
         return view('penjualan.index', [
             'filter'  => $filter,
             'options' => $filter->options($request->user()),
-            'presets' => PenjualanFilter::PRESETS,
+            'presets' => PenjualanFilter::isPeriodLocked($request->user())
+                ? ['today' => PenjualanFilter::PRESETS['today']]
+                : PenjualanFilter::PRESETS,
             'bound'   => PenjualanFilter::isOutletBound($request->user()),
+            'periodLocked' => PenjualanFilter::isPeriodLocked($request->user()),
         ]);
     }
 

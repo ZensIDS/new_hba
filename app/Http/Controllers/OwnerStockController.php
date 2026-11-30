@@ -9,6 +9,7 @@ use App\Models\OutletPurchaseItem;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Services\LatestHpp;
 use App\Services\OutletStockService;
 use App\Services\OwnerKartuStokBuilder;
 use App\Support\OutletAccess;
@@ -126,6 +127,10 @@ class OwnerStockController extends Controller
             });
         }
 
+        // Batch tersedia (qty > 0, belum kedaluwarsa) diprioritaskan, lalu yang paling baru dibuat.
+        $latestHppSql = '(SELECT o2.hpp FROM owner_stocks o2 WHERE o2.owner_id = os.owner_id AND o2.product_id = os.product_id AND o2.deleted_at IS NULL '
+            .'ORDER BY (o2.qty > 0 AND (o2.expired_at IS NULL OR o2.expired_at >= CURDATE())) DESC, o2.created_at DESC, o2.id DESC LIMIT 1) as hpp';
+
         $sourceDistinct = "COUNT(DISTINCT CONCAT(COALESCE(os.source_type, ''), ':', COALESCE(os.source_id, '')))";
         $expiredExpr = 'COALESCE(MIN(os.expired_at) < CURDATE(), 0)';
 
@@ -134,7 +139,10 @@ class OwnerStockController extends Controller
             ->select('os.owner_id', 'os.product_id')
             ->selectRaw('p.code as product_code, p.name as product_name, p.satuan as satuan, p.lokasi as lokasi, c.name as category_name')
             ->selectRaw('SUM(os.qty) as qty')
-            ->selectRaw('CASE WHEN SUM(os.qty) > 0 THEN SUM(os.qty * os.hpp) / SUM(os.qty) ELSE MAX(os.hpp) END as hpp')
+            // HPP yang tampil = HPP batch TERBARU (bukan rata-rata), sama dengan LatestHpp.
+            // Nilai akhir per baris diisi dari LatestHpp setelah paging; subquery SQL di bawah hanya
+            // dipakai bila tabel diurutkan berdasarkan kolom HPP (supaya urutannya sesuai angka yang tampil).
+            ->selectRaw($orderBy === 'hpp' ? $latestHppSql : 'MAX(os.hpp) as hpp')
             ->selectRaw('COUNT(*) as batch_count')
             ->selectRaw('COALESCE(SUM(m.m_in), 0) as qty_in_total')
             ->selectRaw('COALESCE(SUM(m.m_out), 0) as qty_out_total')
@@ -196,8 +204,9 @@ class OwnerStockController extends Controller
 
         $outletName = Outlet::whereKey($outletId)->value('name');
         $today = today()->toDateString();
+        $latestHpp = app(LatestHpp::class)->forProducts((int) $outletId, $rows->pluck('product_id'));
 
-        $data = $rows->map(function ($row) use ($supplierMap, $outletName, $today) {
+        $data = $rows->map(function ($row) use ($supplierMap, $outletName, $today, $latestHpp) {
             $expiredAt = $row->expired_at ? substr((string) $row->expired_at, 0, 10) : null;
             $qty = Qty::normalize($row->qty);
             $single = (int) $row->source_count <= 1;
@@ -213,7 +222,7 @@ class OwnerStockController extends Controller
                 'source_type' => $single ? $row->source_type : 'multiple',
                 'source_id' => $single ? $row->source_id : null,
                 'batch_count' => (int) $row->batch_count,
-                'hpp' => (float) $row->hpp,
+                'hpp' => (float) ($latestHpp[(int) $row->product_id] ?? $row->hpp),
                 'qty_in' => Qty::normalize($row->qty_in_total),
                 'qty_out' => Qty::normalize($row->qty_out_total),
                 'adjustment' => Qty::normalize($row->adjustment_total),

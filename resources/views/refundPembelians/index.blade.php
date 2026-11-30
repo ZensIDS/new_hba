@@ -42,12 +42,14 @@
                                     {{-- Admin: export with type + outlet filter --}}
                                     <form method="GET" action="{{ route('laporan.retur-supplier') }}" id="exportForm">
                                         <div class="row g-0" style="gap:4px 0">
+@if (\App\Support\LaporanCatalog::routeAllowed('laporan.retur-supplier'))
                                             <div class="col-xs-3">
                                                 <input type="date" name="tanggal_mulai" class="form-control input-sm" required>
                                             </div>
                                             <div class="col-xs-3">
                                                 <input type="date" name="tanggal_selesai" class="form-control input-sm" required>
                                             </div>
+@endif
                                             <div class="col-xs-3">
                                                 <select name="type" id="typeSelect" class="form-control input-sm"
                                                     onchange="updateTypeFilter(this.value)">
@@ -56,11 +58,13 @@
                                                     <option value="outlet_ke_gudang" {{ $selectedType === 'outlet_ke_gudang' ? 'selected' : '' }}>Retur Outlet</option>
                                                 </select>
                                             </div>
+@if (\App\Support\LaporanCatalog::routeAllowed('laporan.retur-supplier'))
                                             <div class="col-xs-3">
                                                 <button type="submit" id="exportButton" class="btn btn-success btn-sm w-100">
                                                     <i class="fa fa-file-excel-o"></i> Export
                                                 </button>
                                             </div>
+@endif
                                         </div>
                                     </form>
                                     {{-- Outlet filter (separate, URL-based) --}}

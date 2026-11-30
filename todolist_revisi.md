@@ -2,7 +2,7 @@
 
 Status: [ ] belum | [~] sedang | [x] selesai
 Aturan kerja: 1 tahap per balasan -> setelah selesai todolist diupdate & dikirim lagi. Hanya file yang berubah yang dikirim (bukan zip).
-Saat ini: Tahap A, B & C selesai (kode dikirim). Tahap D berikutnya.
+Saat ini: Tahap A-H selesai (kode dikirim). Tahap Z (uji akhir) berikutnya.
 
 ## Temuan dari code (dasar rencana)
 - "Admin Pusat" = role `admin` (User::isAdmin(); sidebar pakai `$isPusat`).
@@ -52,31 +52,31 @@ Saat ini: Tahap A, B & C selesai (kode dikirim). Tahap D berikutnya.
 - [x] C4. Cek JS di form (cek barcode otomatis, uppercase nama, konversi) tidak error karena elemen hilang.
 
 ## Tahap D — /outlet-purchases/create
-- [ ] D1. Subtotal per item (qty x harga beli) realtime, mendukung qty desimal.
-- [ ] D2. Grand total semua item di bawah tabel.
-- [ ] D3. Tombol "Cek Barang" + modal seperti halaman PO (`pembelians/create`): cari/lihat produk & stok, klik untuk menambah ke baris. Reuse endpoint yang ada bila cocok (`pembelian.all-products`), jika tidak buat endpoint khusus outlet.
-- [ ] D4. Pastikan harga di baris terisi dari harga beli/HPP terbaru dan format rupiah (data-currency-input) tetap jalan.
+- [x] D1. Subtotal per item (qty x harga beli) realtime, mendukung qty desimal.
+- [x] D2. Grand total semua item di bawah tabel.
+- [x] D3. Tombol "Cek Barang" + modal seperti halaman PO (`pembelians/create`): cari/lihat produk & stok, klik untuk menambah ke baris. Memakai endpoint yang sama (`pembelian.all-products`); modal menampilkan kode, nama, konversi, harga beli, qty (tanpa kolom stok gudang/min stok karena tidak relevan untuk outlet).
+- [x] D4. (revisi: harga di baris & modal = HPP terbaru via endpoint outlet-purchases.latest-hpp; outlet terpilih -> HPP batch terbaru outlet, belum ada batch -> HPP terbaru semua outlet -> harga_beli; ganti outlet ikut update, harga yang diubah manual tidak ditimpa) Pastikan harga di baris terisi dari harga beli/HPP terbaru dan format rupiah (data-currency-input) tetap jalan.
 
 ## Tahap E — /owner-stocks harga beli terbaru
-- [ ] E1. `OwnerStockController@getIndexData`: ganti HPP rata-rata tertimbang -> HPP batch terbaru per produk (subquery batch dengan created_at/id terbesar, selaras LatestHpp).
-- [ ] E2. Sorting kolom hpp ikut logika baru; cek halaman `show`, `history`, `kartu`, opname & export yang menampilkan HPP.
-- [ ] E3. Pastikan nilai persediaan/kartu stok TIDAK berubah (HPP per batch tetap untuk pembukuan).
+- [x] E1. `OwnerStockController@getIndexData`: ganti HPP rata-rata tertimbang -> HPP batch terbaru per produk (subquery batch dengan created_at/id terbesar, selaras LatestHpp).
+- [x] E2. Sorting kolom hpp ikut logika baru. Cek: `show` hanya redirect; opname/kartu/history memakai HPP per batch (memang per batch, tidak diubah).
+- [x] E3. Pastikan nilai persediaan/kartu stok TIDAK berubah (HPP per batch tetap untuk pembukuan).
 
 ## Tahap F — Dashboard Admin Pusat: khusus hari ini
-- [ ] F1. Dashboard & `dashboard.sales-data`: untuk role `admin`, paksa tanggal = hari ini di server (abaikan parameter tanggal).
-- [ ] F2. Tampilan: filter tanggal dikunci (disabled/disembunyikan) dengan label "Hari ini".
-- [ ] F3. Akuntan & superadmin tetap bebas filter.
+- [x] F1. Dashboard & `dashboard.sales-data`: untuk role `admin`, paksa tanggal = hari ini di server (abaikan parameter tanggal).
+- [x] F2. Tampilan: filter tanggal dikunci (disabled/disembunyikan) dengan label "Hari ini".
+- [x] F3. Akuntan & superadmin tetap bebas filter.
 
 ## Tahap G — /penjualan: filter terkunci hari ini (admin pusat)
-- [ ] G1. `PenjualanFilter::fromRequest`: bila user `admin` -> preset `today`, abaikan preset/tanggal dari request (berlaku untuk data, summary, rekap, export karena satu pintu).
-- [ ] G2. View: dropdown periode/tanggal dikunci "Hari ini"; filter lain (outlet, kasir, metode, status, cari) tetap.
-- [ ] G3. Cek `penjualan/rekap` (unduh) & `penjualan/{id}/detail` tetap aman.
+- [x] G1. `PenjualanFilter::fromRequest`: bila user `admin` -> preset `today`, abaikan preset/tanggal dari request (berlaku untuk data, summary, rekap, export karena satu pintu).
+- [x] G2. View: dropdown periode/tanggal dikunci "Hari ini"; filter lain (outlet, kasir, metode, status, cari) tetap.
+- [x] G3. Cek `penjualan/rekap` (unduh) & `penjualan/{id}/detail` tetap aman.
 
 ## Tahap H — Sidebar & Laporan
-- [ ] H1. Sidebar admin pusat: hapus menu Laporan (Gudang & Outlet).
-- [ ] H2. `config/laporan.php`: hapus `admin` dari `roles` semua laporan; tambahkan `akuntan` (K3: URL langsung ditolak).
-- [ ] H3. Cek tombol/link laporan lain (dashboard, halaman penjualan) agar tidak tampil untuk admin.
-- [ ] H4. Akuntan: laporan tampil lengkap & tanpa batas filter (termasuk `max_range_days` tidak membatasi bila memang ada batas untuk admin).
+- [x] H1. (sidebar.blade.php + LaporanCatalog mengembalikan kosong untuk admin) Sidebar admin pusat: hapus menu Laporan (Gudang & Outlet).
+- [x] H2. (config/laporan.php TIDAK diubah: LaporanCatalog menolak admin & akuntan memakai hak `admin` di config; middleware baru LaporanAccess menolak URL index laporan & export katalog tanpa parameter dokumen -> 403 untuk admin; export per-dokumen berparameter tetap jalan) K3.
+- [x] H3. (tombol export di retur index & stock opname disembunyikan via LaporanCatalog::routeAllowed) Cek tombol/link laporan lain (dashboard, halaman penjualan) agar tidak tampil untuk admin.
+- [x] H4. (max_days akuntan = null) Akuntan: laporan tampil lengkap & tanpa batas filter (termasuk `max_range_days` tidak membatasi bila memang ada batas untuk admin).
 
 ## Tahap Z — Uji akhir
 - [ ] Z1. Admin: dashboard & penjualan terkunci hari ini (coba paksa lewat URL ?tanggal_mulai=...), tidak ada Laporan (menu & URL).

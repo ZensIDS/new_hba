@@ -33,9 +33,10 @@ $(function () {
     }
 
     /* ---------- Filter periode ---------- */
-    var start = moment().startOf('month'), end = moment();
+    var LOCKED = @json((bool) ($periodLocked ?? false));   // Admin Pusat: hanya hari ini
+    var start = LOCKED ? moment() : moment().startOf('month'), end = moment();
     var $range = $('#dsRange');
-    $range.daterangepicker({
+    if (!LOCKED) $range.daterangepicker({
         startDate: start, endDate: end, maxDate: moment(), opens: 'left',
         ranges: {
             'Hari Ini': [moment(), moment()],

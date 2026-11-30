@@ -123,8 +123,6 @@
     <table class="meta small">
         <tr><td>No. Struk</td><td>{{ $invoiceNumber ?? $penjualan->code }}</td></tr>
         <tr><td>Tanggal</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
-        <tr><td>Kassa</td><td>{{ $penjualan->kasir?->name ?? '—' }}</td></tr>
-        <tr><td>Kasir</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
         <tr><td>Jam Cetak</td><td>{{ now()->format('H:i:s') }}</td></tr>
         <tr><td>Tgl Cetak</td><td>{{ now()->format('d/m/Y') }}</td></tr>
         @if ($penjualan->customer?->name)<tr><td>Customer</td><td>{{ $penjualan->customer->name }}</td></tr>@endif

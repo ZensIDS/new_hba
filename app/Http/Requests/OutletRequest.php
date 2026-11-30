@@ -15,6 +15,7 @@ class OutletRequest extends FormRequest
     {
         return [
             'logo' => 'nullable',
+            'stempel_ttd' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
             'name' => 'required',
             'alamat' => 'required',
             // 'npwp' => 'required',
@@ -29,6 +30,8 @@ class OutletRequest extends FormRequest
         return [
             'name.required' => 'Nama outlet wajib diisi.',
             'alamat.required' => 'Alamat outlet wajib diisi.',
+            'stempel_ttd.image' => 'Stempel & TTD harus berupa gambar.',
+            'stempel_ttd.max' => 'Ukuran Stempel & TTD maksimal 2 MB.',
         ];
     }
 }

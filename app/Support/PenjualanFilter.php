@@ -49,6 +49,12 @@ class PenjualanFilter
     public string $status = 'all';
     public string $search = '';
 
+    /** Admin Pusat: periode dikunci HARI INI (tidak bisa diganti lewat UI maupun parameter URL). */
+    public static function isPeriodLocked(?User $user): bool
+    {
+        return $user && $user->hasPeriodLock();
+    }
+
     public static function isOutletBound(?User $user): bool
     {
         return $user && in_array($user->role, self::OUTLET_BOUND_ROLES, true);
@@ -63,7 +69,8 @@ class PenjualanFilter
         if ($preset === '' && ($request->filled('tanggal_mulai') || $request->filled('tanggal_selesai'))) {
             $preset = 'custom';
         }
-        if (! array_key_exists($preset, self::PRESETS)) {
+        if (! array_key_exists($preset, self::PRESETS) || self::isPeriodLocked($request->user())) {
+            // Preset/tanggal dari klien diabaikan untuk role yang periodenya dikunci.
             $preset = 'today';
         }
 

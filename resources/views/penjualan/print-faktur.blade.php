@@ -140,7 +140,6 @@
             <table class="meta">
                 <tr><td>No. Faktur</td><td>:</td><td>{{ $invoiceNumber ?? $penjualan->code }}</td></tr>
                 <tr><td>Tanggal</td><td>:</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
-                <tr><td>Kasir</td><td>:</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
                 <tr><td>Customer</td><td>:</td><td>{{ $penjualan->customer?->name ?? 'Umum' }}</td></tr>
                 <tr><td>Pembayaran</td><td>:</td><td>{{ $penjualan->paymentMethod?->name ?? $penjualan->payment_method_name ?? 'Tunai' }}</td></tr>
             </table>

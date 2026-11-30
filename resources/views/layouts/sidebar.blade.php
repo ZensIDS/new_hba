@@ -315,7 +315,7 @@
             $laporanGudangActive = request()->routeIs('laporan.index');
             $laporanOutletActive = request()->routeIs('laporan.outlet.index');
         @endphp
-        @if ($laporanGudang > 0 || $laporanOutlet > 0)
+        @if (! $me->isAdmin() && ($laporanGudang > 0 || $laporanOutlet > 0))
         <li class="treeview {{ $laporanGudangActive || $laporanOutletActive ? 'active' : '' }}">
             <a href="#"><i class="fa fa-file-excel-o"></i><span>Laporan</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">

@@ -48,7 +48,11 @@
         <span class="label label-info" style="font-size:12px;"><i class="fa fa-lock"></i>
             {{ optional(($outlets ?? collect())->first())->name ?? 'Outlet Anda' }}</span>
     @endunless
-    <input type="text" id="dsRange" class="form-control input-sm" readonly>
+    @if($periodLocked ?? false)
+        <span class="label label-warning" style="font-size:12px;"><i class="fa fa-lock"></i> Hari ini</span>
+    @else
+        <input type="text" id="dsRange" class="form-control input-sm" readonly>
+    @endif
     <button type="button" id="dsRefresh" class="btn btn-sm btn-default" title="Muat ulang (abaikan cache)">
         <i class="fa fa-refresh"></i>
     </button>

@@ -11,6 +11,7 @@ class Outlet extends Model
 
     protected $fillable = [
         'logo',
+        'stempel_ttd',
         'name',
         'jenis_outlet',
         'alamat',

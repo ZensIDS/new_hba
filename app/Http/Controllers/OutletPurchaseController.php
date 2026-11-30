@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\OutletPurchase;
+use App\Models\OwnerStock;
+use App\Services\LatestHpp;
 use App\Models\OutletPurchaseItem;
 use App\Models\Product;
 use App\Services\OutletStockService;
@@ -38,6 +40,39 @@ class OutletPurchaseController extends Controller
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'products' => Product::orderBy('name')->get(['id', 'code', 'name', 'satuan']),
         ]);
+    }
+
+    /**
+     * HPP terbaru untuk produk milik supplier (isi otomatis harga beli di form).
+     * Outlet dipilih -> HPP batch terbaru outlet itu; outlet belum punya batch produk tsb
+     * (atau outlet belum dipilih) -> HPP batch terbaru semua outlet -> products.harga_beli.
+     * Mengembalikan {product_id: hpp}.
+     */
+    public function latestHpp(Request $request, LatestHpp $latestHpp)
+    {
+        $this->ensurePurchaseAccess();
+
+        $outletId = OutletAccess::id($request, false);
+        $productIds = Product::query()
+            ->when($request->filled('supplier_id'), fn ($q) => $q->whereHas('suppliers', fn ($s) => $s->where('suppliers.id', $request->integer('supplier_id'))))
+            ->pluck('id');
+
+        $global = $latestHpp->forProductsAllOutlets($productIds);
+
+        if ($outletId) {
+            $outletHpp = $latestHpp->forProducts($outletId, $productIds);
+            $hasBatch = OwnerStock::where('owner_id', $outletId)
+                ->whereIn('product_id', $productIds)
+                ->distinct()
+                ->pluck('product_id')
+                ->flip();
+
+            foreach ($productIds as $id) {
+                $global[$id] = $hasBatch->has($id) ? ($outletHpp[$id] ?? $global[$id] ?? 0) : ($global[$id] ?? 0);
+            }
+        }
+
+        return response()->json($global);
     }
 
     public function store(Request $request, OutletStockService $stockService)
