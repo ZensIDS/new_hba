@@ -12,7 +12,7 @@ const roundQty = (value) => Math.round(Number(value || 0) * 1000) / 1000;
 const stepFor = (item) => Number(item?.qty_step || (item?.qty_desimal ? 0.25 : 1));
 const fmtQty = (value) => String(roundQty(value)).replace(".", ",");
 const lineTotal = (item) => Number(
-    item.cashier_subtotal ?? (Number(item.pivot?.qty || 0) * Number(item.harga_jual || 0))
+    item.cashier_subtotal ?? Math.round(Number((Number(item.pivot?.qty || 0) * Number(item.harga_jual || 0)).toFixed(4)))
 );
 
 const ProductCard = ({ product, inCartQty, onAdd }) => {

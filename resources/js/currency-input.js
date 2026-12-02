@@ -68,7 +68,18 @@ const initializeCurrencyInputs = (root = document) => {
 
 document.addEventListener("input", (event) => {
     if (event.target.matches?.("[data-currency-input]")) {
-        normalizeCurrencyInput(event.target, true);
+        const input = event.target;
+        const decimals = Number(input.dataset.currencyDecimals || 0);
+
+        // Kolom yang boleh desimal: saat user baru mengetik koma ("5882,") atau nol di belakang koma
+        // ("5882,0"), jangan diformat dulu supaya ketikan tidak hilang. Diformat penuh saat change/submit.
+        if (decimals > 0 && /,\d*$/.test(input.value) && /[,0]$/.test(input.value)) {
+            const typed = parseIdNumber(input.value);
+            input.dataset.rawValue = typed === null ? "" : String(typed);
+            return;
+        }
+
+        normalizeCurrencyInput(input, true);
     }
 }, true);
 

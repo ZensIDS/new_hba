@@ -54,7 +54,7 @@ function addPurchaseRow(prefill) {
     const row = $(`<tr>
         <td><input type="hidden" name="items[${index}][batch_number]" value="${batch}"><select name="items[${index}][product_id]" class="form-control select2 purchase-product" required>${productOptions()}</select></td>
         <td><input name="items[${index}][qty]" type="number" min="1" step="1" value="1" class="form-control purchase-qty" required></td>
-        <td><div class="input-group"><span class="input-group-addon">Rp</span><input name="items[${index}][harga_beli]" type="text" inputmode="numeric" data-currency-input data-currency-decimals="0" class="form-control purchase-price" required></div></td>
+        <td><div class="input-group"><span class="input-group-addon">Rp</span><input name="items[${index}][harga_beli]" type="text" inputmode="decimal" data-currency-input data-currency-decimals="2" class="form-control purchase-price" required></div></td>
         <td class="text-right purchase-subtotal">Rp 0</td>
         <td><input name="items[${index}][expired_at]" type="date" class="form-control"></td>
         <td><button type="button" class="btn btn-danger btn-xs remove-purchase-row"><i class="fa fa-trash"></i></button></td>
@@ -68,6 +68,18 @@ function addPurchaseRow(prefill) {
     }
     recalcPurchase();
     return row;
+}
+
+// Rupiah dibulatkan sekali per baris (qty x harga), sama dengan Qty::money() di server.
+// toFixed(4) membuang sisa floating point (mis. 24998.499999999996) sebelum dibulatkan.
+function lineMoney(qty, price) {
+    return Math.round(Number((qty * price).toFixed(4)));
+}
+
+// Harga untuk dimasukkan ke input: maksimal 2 desimal, koma sebagai pemisah (tidak ambigu saat diparse).
+function priceToInput(value) {
+    const n = Math.round((Number(value) || 0) * 100) / 100;
+    return String(n).replace('.', ',');
 }
 
 function numberFmt(n) {
@@ -90,11 +102,11 @@ function recalcPurchase() {
     $('#purchase-items tbody tr').each(function () {
         const $row = $(this);
         const qty = parseFloat(String($row.find('.purchase-qty').val()).replace(',', '.')) || 0;
-        const subtotal = Math.round(qty * rowPrice($row) * 100) / 100;
+        const subtotal = lineMoney(qty, rowPrice($row));
         grand += subtotal;
         $row.find('.purchase-subtotal').text(numberFmt(subtotal));
     });
-    $('#purchase-grand-total').text(numberFmt(Math.round(grand * 100) / 100));
+    $('#purchase-grand-total').text(numberFmt(grand));
 }
 
 // Baris kosong (belum pilih produk) boleh dipakai ulang saat produk ditambahkan dari Cek Barang.
@@ -164,7 +176,7 @@ $(function () {
                 if (!p) return;
                 const current = String(shownPrice(el));
                 if (el.dataset.auto === undefined || current === el.dataset.auto || current === '') {
-                    $(el).val(p.harga_beli || 0).trigger('input');
+                    $(el).val(priceToInput(p.harga_beli)).trigger('input');
                     el.dataset.auto = String(shownPrice(el));
                 }
             });
@@ -179,7 +191,7 @@ $(function () {
     $(document).on('change', '.purchase-product', function () {
         const price = $(this).find('option:selected').data('price') || 0;
         const row = $(this).closest('tr');
-        row.find('.purchase-price').val(price).trigger('input');
+        row.find('.purchase-price').val(priceToInput(price)).trigger('input');
         row.find('.purchase-price')[0].dataset.auto = String(shownPrice(row.find('.purchase-price')[0]));
         // Produk desimal (kg, liter, dst.): qty boleh pecahan sampai 3 angka di belakang koma.
         const decimal = Number($(this).find('option:selected').data('decimal')) === 1;
