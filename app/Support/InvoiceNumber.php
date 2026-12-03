@@ -174,19 +174,18 @@ class InvoiceNumber
         $shifted = self::shiftDate($at, (int) ($outlet->invoice_date_offset ?? 0));
         $key = self::periodKey((string) ($outlet->invoice_reset ?: 'monthly'), $shifted);
 
-        $table = DB::table('invoice_sequences');
-
-        // "Mulai dari nomor" hanya berlaku untuk periode pertama outlet ini; periode berikutnya mulai dari 1.
-        $first = ! DB::table('invoice_sequences')->where('outlet_id', $outlet->id)->exists();
-        $base = $first ? max(0, (int) ($outlet->invoice_seq_start ?? 1) - 1) : 0;
-
-        $table->insertOrIgnore([
-            'outlet_id' => $outlet->id,
-            'period_key' => $key,
-            'last_number' => $base,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // Counter periode ini belum ada -> buat. Titik awalnya TIDAK selalu 0 (lihat initialCounter()),
+        // supaya nomor melanjutkan nota yang sudah ada dan tidak kembali ke 001.
+        $exists = DB::table('invoice_sequences')->where('outlet_id', $outlet->id)->where('period_key', $key)->exists();
+        if (! $exists) {
+            DB::table('invoice_sequences')->insertOrIgnore([
+                'outlet_id' => $outlet->id,
+                'period_key' => $key,
+                'last_number' => self::initialCounter($outlet, $shifted),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         $row = DB::table('invoice_sequences')
             ->where('outlet_id', $outlet->id)
@@ -196,12 +195,80 @@ class InvoiceNumber
 
         $next = (int) $row->last_number + 1;
 
-        DB::table('invoice_sequences')->where('id', $row->id)->update([
-            'last_number' => $next,
-            'updated_at' => now(),
-        ]);
+        // Pengaman: lewati nomor yang sudah dipakai outlet ini (termasuk nota yang sudah di-soft-delete),
+        // mis. setelah "Mulai dari nomor" diubah atau reset diganti. Nomor tidak pernah kembar / dipakai ulang.
+        for ($attempt = 0; $attempt < 1000; $attempt++, $next++) {
+            $candidate = self::render($outlet, $customer, $at, $next);
 
-        return self::render($outlet, $customer, $at, $next);
+            $taken = DB::table('penjualans')
+                ->where('outlet_id', $outlet->id)
+                ->where('invoice_number', $candidate)
+                ->exists();
+
+            if (! $taken) {
+                DB::table('invoice_sequences')->where('id', $row->id)->update([
+                    'last_number' => $next,
+                    'updated_at' => now(),
+                ]);
+
+                return $candidate;
+            }
+        }
+
+        throw new \RuntimeException('Gagal membuat nomor invoice yang unik. Periksa template nomor invoice outlet.');
+    }
+
+    /**
+     * Nilai awal counter untuk periode yang baru dibuat = yang terbesar dari:
+     *  - "Mulai dari nomor" - 1 (hanya untuk counter pertama outlet), dan
+     *  - jumlah nota outlet yang SUDAH ada di periode itu (mis. nota sebelum fitur ini aktif), supaya lanjut, bukan 001.
+     */
+    private static function initialCounter(Outlet $outlet, Carbon $shifted): int
+    {
+        $first = ! DB::table('invoice_sequences')->where('outlet_id', $outlet->id)->exists();
+        $base = $first ? max(0, (int) ($outlet->invoice_seq_start ?? 1) - 1) : 0;
+
+        $offset = max(-1, min(1, (int) ($outlet->invoice_date_offset ?? 0)));
+        $query = DB::table('penjualans')->where('outlet_id', $outlet->id);
+
+        $range = match ((string) ($outlet->invoice_reset ?: 'monthly')) {
+            'never' => null,
+            'yearly' => [$shifted->copy()->startOfYear(), $shifted->copy()->endOfYear()],
+            'daily' => [$shifted->copy()->startOfDay(), $shifted->copy()->endOfDay()],
+            default => [$shifted->copy()->startOfMonth(), $shifted->copy()->endOfMonth()],
+        };
+        if ($range) {
+            // Periode dihitung dari tanggal yang sudah digeser; created_at nota memakai waktu asli, jadi geser balik.
+            $query->whereBetween('created_at', [$range[0]->subDays($offset), $range[1]->subDays($offset)]);
+        }
+
+        return max($base, (int) $query->count());
+    }
+
+    /**
+     * Paksa nomor urut BERIKUTNYA di periode berjalan (dipakai saat "Mulai dari nomor" diubah di setting outlet),
+     * mis. lanjut dari nomor manual lama. Hanya mengubah nota berikutnya; nota yang sudah tersimpan tidak berubah.
+     */
+    public static function setNextNumber(Outlet $outlet, int $next, ?Carbon $at = null): void
+    {
+        $shifted = self::shiftDate($at ?? now(), (int) ($outlet->invoice_date_offset ?? 0));
+        $key = self::periodKey((string) ($outlet->invoice_reset ?: 'monthly'), $shifted);
+
+        DB::transaction(function () use ($outlet, $key, $next) {
+            DB::table('invoice_sequences')->insertOrIgnore([
+                'outlet_id' => $outlet->id,
+                'period_key' => $key,
+                'last_number' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('invoice_sequences')
+                ->where('outlet_id', $outlet->id)
+                ->where('period_key', $key)
+                ->lockForUpdate()
+                ->update(['last_number' => max(0, $next - 1), 'updated_at' => now()]);
+        });
     }
 
     /** Contoh hasil untuk form pengaturan (memakai render() yang sama). */

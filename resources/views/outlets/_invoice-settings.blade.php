@@ -11,7 +11,8 @@
     <div class="box-body">
         <div class="alert alert-warning" style="margin-bottom:12px">
             Perubahan template / reset hanya berlaku untuk nota <b>baru</b>. Nota lama tidak berubah.
-            Nomor urut dihitung <b>per outlet</b> (tidak per customer).
+            Nomor urut dihitung <b>per outlet</b> (tidak per customer) dan <b>kembali ke 1</b> sesuai pilihan "Reset nomor urut".
+            Pilih <b>Tidak pernah</b> bila nomor harus terus lanjut tanpa kembali ke 001.
         </div>
 
         <div class="form-group">
@@ -52,7 +53,7 @@
                 <label for="invoice_seq_start">Mulai dari nomor</label>
                 <input type="number" min="1" class="form-control" id="invoice_seq_start" name="invoice_seq_start"
                     value="{{ $val('invoice_seq_start', 1) }}">
-                <small class="text-muted">Dipakai untuk nota pertama outlet ini.</small>
+                <small class="text-muted">Nomor urut <b>nota berikutnya</b> di periode berjalan. Isi mis. 87 untuk melanjutkan dari 86. Nota yang sudah dibuat tidak berubah.</small>
                 @error('invoice_seq_start') <div class="invalid-feedback text-danger">{{ $message }}</div> @enderror
             </div>
             <div class="col-md-3 form-group">

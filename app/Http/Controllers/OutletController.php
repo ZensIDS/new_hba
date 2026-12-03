@@ -124,7 +124,14 @@ class OutletController extends Controller
             $file->storeAs('public/stempel', $fileName);
             $data['stempel_ttd'] = 'storage/stempel/'.$fileName;
         }
+        $oldStart = (int) $outlet->invoice_seq_start;
         $outlet->update($data);
+
+        // "Mulai dari nomor" diubah -> langsung jadi nomor urut berikutnya di periode berjalan
+        // (sebelumnya hanya berlaku untuk nota pertama outlet, sehingga perubahan diam-diam tidak berefek).
+        if (isset($data['invoice_seq_start']) && (int) $data['invoice_seq_start'] !== $oldStart) {
+            InvoiceNumber::setNextNumber($outlet->fresh(), (int) $data['invoice_seq_start']);
+        }
 
         return redirect(route('outlet.index'))->with('toast_success', 'Berhasil Menyimpan Data!');
     }
