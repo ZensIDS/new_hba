@@ -197,3 +197,15 @@ Akar masalah: tinggi baris item 7,7 mm (padding vertikal 1,6 mm per sisi) sehing
 - [x] Blok total + tanda tangan tetap satu blok; header tabel tetap berulang di halaman berikutnya
 - [ ] Uji cetak nyata di printer (nota 10, 19, 20, 40 barang). Bila masih kurang rapat / terlalu sesak, ubah `--row-pad-y` di bagian `:root` file `resources/views/penjualan/print-a4.blade.php` (mis. 0.3mm lebih rapat, 1mm lebih longgar)
 - Catatan: nama barang yang panjang tetap membungkus ke 2 baris dan membuat baris itu lebih tinggi.
+
+### 10.3 Cetak A4 berhalaman banyak: kop dan footer di setiap lembar yang tepat
+Kebutuhan: bila item sampai 2 lembar (atau lebih), **kop** (logo, NOTA/INVOICE, nomor, tanggal, Kepada Yth, tanggal pengiriman) ikut tercetak di setiap lembar, tabel di lembar berikutnya melanjutkan item dari lembar sebelumnya, dan **footer** (Note, total, pembayaran rekening, tanda tangan, stempel) ada di lembar **terakhir**.
+Akar masalah: kop hanya ada di lembar 1; lembar berikutnya hanya mengulang judul kolom. Mengulang kop lewat `<thead>` tidak bisa diandalkan: Chrome tidak mengulang header yang lebih tinggi dari ±1/4 halaman (±69 mm), sedangkan kop penuh + judul kolom ±80 mm (lebih tinggi lagi bila alamat panjang).
+- [x] Skrip `a4-paginate` di `print-a4.blade.php` membagi item ke beberapa `.page`; tiap `.page` = kop penuh + judul kolom + baris item; nomor urut item berlanjut
+- [x] Blok penutup (Note/total/rekening/tanda tangan/stempel) hanya di lembar terakhir; bila tidak muat, item terakhir ikut pindah bersamanya (lembar terakhir tidak berisi total saja)
+- [x] Tinggi tiap lembar diukur dari tampilan nyata, jadi otomatis menyesuaikan bila kop lebih tinggi (alamat panjang) atau nama barang membungkus 2 baris
+- [x] Susun ulang aman: dijalankan saat halaman dimuat dan saat tombol Print (3x berturut-turut hasilnya tetap sama)
+- [x] Uji render Chromium: 2/15/19 item = 1 lembar; 25 item = 2 lembar (kop di kedua lembar, item 1–24 dan 25 + footer); 60 item = 3 lembar (1–33, 34–59, 60 + footer)
+- [x] Tanpa JavaScript, nota tetap tercetak seperti sebelumnya (kop hanya di lembar 1)
+- [ ] Uji cetak nyata di printer (nota 25 dan 60 barang): cek kop lembar 2/3 tidak terpotong dan tidak ada lembar kosong di akhir. Bila ada lembar kosong atau baris terpotong di bawah, kecilkan pengaman `PAGE_H` di skrip (angka `- 3` mm jadi `- 6`)
+- Catatan: kapasitas lembar 2 dst. lebih sedikit dari lembar 1 karena kop ikut tercetak lagi.
