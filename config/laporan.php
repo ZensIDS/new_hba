@@ -187,6 +187,13 @@ return [
                         'xls'   => 'laporan.outlet.all-stock', 'pdf' => 'laporan.pdf.outlet.all-stock',
                         'fields' => ['outlet'],
                     ],
+                    'hpp_batch' => [
+                        'title' => 'Laporan HPP Batch & Margin', 'icon' => 'fa-balance-scale',
+                        'desc'  => 'Transparansi HPP lama vs HPP baru: HPP batch yang terjual (dasar laba), HPP terbaru (acuan harga jual), urutan FIFO, laba dan margin per batch.',
+                        'roles' => $outletRole,
+                        'xls'   => 'laporan.outlet.hpp-batch', 'pdf' => 'laporan.pdf.outlet.hpp-batch',
+                        'fields' => ['date', 'outlet'],
+                    ],
                 ],
             ],
             'retur' => [

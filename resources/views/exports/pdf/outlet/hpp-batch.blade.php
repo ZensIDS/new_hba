@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-size:7.5px}table{font-size:7px}th{padding:3px 2px}td{padding:2px 3px}.tr{text-align:right}.tc{text-align:center}
+h4{font-size:9px;margin:8px 0 3px}.note{font-size:7px;color:#555;margin-bottom:4px}
+</style></head><body>
+@include('exports.pdf._header')
+<div class="report-title">LAPORAN HPP BATCH &amp; MARGIN OUTLET</div>
+<div class="report-periode">Periode: {{ $mulai }} s/d {{ $selesai }}</div>
+<div class="note">HPP Batch = biaya asli batch yang terjual (dasar laba). HPP Terbaru = HPP batch terbaru yang tersedia (dasar harga jual, berlaku untuk semua batch). Stok keluar FIFO: batch tertua terjual lebih dulu.</div>
+
+<h4>1. Ringkasan per Produk</h4>
+<table><thead><tr><th>Outlet</th><th>Barcode</th><th>Produk</th><th>Qty</th><th>Jml HPP Berbeda</th><th>HPP Terendah</th><th>HPP Tertinggi</th><th>HPP Rata-rata</th><th>HPP Terbaru</th><th>Harga Jual Rata-rata</th><th>Penjualan Bersih</th><th>Total HPP</th><th>Laba</th><th>Margin %</th></tr></thead><tbody>
+@forelse($products as $r)<tr><td>{{ $r['outlet'] }}</td><td>{{ $r['barcode'] }}</td><td>{{ $r['product'] }}</td><td class="tc">{{ \App\Support\Qty::format($r['qty']) }}</td><td class="tc">{{ $r['jumlah_hpp'] }}</td><td class="tr">{{ number_format($r['hpp_min'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['hpp_max'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['hpp_rata'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['hpp_terbaru'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['harga_rata'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['net_sales'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['hpp_total'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['profit'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['margin'], 1, ',', '.') }}</td></tr>@empty<tr><td colspan="14" class="tc">Tidak ada data</td></tr>@endforelse
+</tbody><tfoot><tr><th colspan="10">Total</th><th class="tr">{{ number_format($summary['total_penjualan_bersih'], 0, ',', '.') }}</th><th class="tr">{{ number_format($summary['total_hpp'], 0, ',', '.') }}</th><th class="tr">{{ number_format($summary['total_laba'], 0, ',', '.') }}</th><th class="tr">{{ number_format($summary['margin'], 1, ',', '.') }}</th></tr></tfoot></table>
+
+<h4>2. Penjualan per Batch (HPP Lama vs HPP Baru)</h4>
+<table><thead><tr><th>Tanggal</th><th>Invoice</th><th>Produk</th><th>Batch</th><th>Qty</th><th>HPP Batch</th><th>HPP Terbaru (Acuan)</th><th>Selisih</th><th>Harga Jual</th><th>Penjualan Bersih</th><th>Laba</th><th>Margin %</th><th>Efek Selisih ke Laba</th></tr></thead><tbody>
+@forelse($rows as $r)<tr><td>{{ $r['tanggal']?->format('d/m/Y H:i') }}</td><td>{{ $r['invoice'] }}</td><td>{{ $r['product'] }}</td><td>{{ $r['batch'] }}</td><td class="tc">{{ \App\Support\Qty::format($r['qty']) }}</td><td class="tr">{{ number_format($r['hpp_batch'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['hpp_acuan'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['selisih_hpp'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['unit_price'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['net_sales'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['profit'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['margin'], 1, ',', '.') }}</td><td class="tr">{{ number_format($r['efek_selisih'], 0, ',', '.') }}</td></tr>@empty<tr><td colspan="13" class="tc">Tidak ada data</td></tr>@endforelse
+</tbody></table>
+
+<h4>3. Posisi Batch Stok Saat Ini</h4>
+<table><thead><tr><th>Outlet</th><th>Produk</th><th>Batch</th><th>Masuk</th><th>Qty Sisa</th><th>HPP Batch</th><th>HPP Terbaru (Acuan)</th><th>Selisih</th><th>Urutan FIFO</th><th>Acuan Harga Jual</th><th>Harga Jual Saat Ini</th><th>Laba/Unit</th><th>Nilai Persediaan</th></tr></thead><tbody>
+@forelse($stock as $r)<tr><td>{{ $r['outlet'] }}</td><td>{{ $r['product'] }}</td><td>{{ $r['batch'] }}</td><td>{{ $r['batch_masuk']?->format('d/m/Y') }}</td><td class="tc">{{ \App\Support\Qty::format($r['qty']) }}</td><td class="tr">{{ number_format($r['hpp_batch'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['hpp_acuan'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['selisih_hpp'], 0, ',', '.') }}</td><td class="tc">{{ $r['fifo'] }}</td><td class="tc">{{ $r['is_reference'] }}</td><td class="tr">{{ number_format($r['sell_price'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['profit_unit'], 0, ',', '.') }}</td><td class="tr">{{ number_format($r['nilai'], 0, ',', '.') }}</td></tr>@empty<tr><td colspan="13" class="tc">Tidak ada data</td></tr>@endforelse
+</tbody><tfoot><tr><th colspan="12">Total Persediaan</th><th class="tr">{{ number_format($summary['total_persediaan'], 0, ',', '.') }}</th></tr></tfoot></table>
+</body></html>

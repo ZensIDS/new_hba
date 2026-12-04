@@ -198,14 +198,40 @@ Akar masalah: tinggi baris item 7,7 mm (padding vertikal 1,6 mm per sisi) sehing
 - [ ] Uji cetak nyata di printer (nota 10, 19, 20, 40 barang). Bila masih kurang rapat / terlalu sesak, ubah `--row-pad-y` di bagian `:root` file `resources/views/penjualan/print-a4.blade.php` (mis. 0.3mm lebih rapat, 1mm lebih longgar)
 - Catatan: nama barang yang panjang tetap membungkus ke 2 baris dan membuat baris itu lebih tinggi.
 
-### 10.3 Cetak A4 berhalaman banyak: kop dan footer di setiap lembar yang tepat
-Kebutuhan: bila item sampai 2 lembar (atau lebih), **kop** (logo, NOTA/INVOICE, nomor, tanggal, Kepada Yth, tanggal pengiriman) ikut tercetak di setiap lembar, tabel di lembar berikutnya melanjutkan item dari lembar sebelumnya, dan **footer** (Note, total, pembayaran rekening, tanda tangan, stempel) ada di lembar **terakhir**.
-Akar masalah: kop hanya ada di lembar 1; lembar berikutnya hanya mengulang judul kolom. Mengulang kop lewat `<thead>` tidak bisa diandalkan: Chrome tidak mengulang header yang lebih tinggi dari ±1/4 halaman (±69 mm), sedangkan kop penuh + judul kolom ±80 mm (lebih tinggi lagi bila alamat panjang).
-- [x] Skrip `a4-paginate` di `print-a4.blade.php` membagi item ke beberapa `.page`; tiap `.page` = kop penuh + judul kolom + baris item; nomor urut item berlanjut
-- [x] Blok penutup (Note/total/rekening/tanda tangan/stempel) hanya di lembar terakhir; bila tidak muat, item terakhir ikut pindah bersamanya (lembar terakhir tidak berisi total saja)
-- [x] Tinggi tiap lembar diukur dari tampilan nyata, jadi otomatis menyesuaikan bila kop lebih tinggi (alamat panjang) atau nama barang membungkus 2 baris
-- [x] Susun ulang aman: dijalankan saat halaman dimuat dan saat tombol Print (3x berturut-turut hasilnya tetap sama)
-- [x] Uji render Chromium: 2/15/19 item = 1 lembar; 25 item = 2 lembar (kop di kedua lembar, item 1–24 dan 25 + footer); 60 item = 3 lembar (1–33, 34–59, 60 + footer)
-- [x] Tanpa JavaScript, nota tetap tercetak seperti sebelumnya (kop hanya di lembar 1)
-- [ ] Uji cetak nyata di printer (nota 25 dan 60 barang): cek kop lembar 2/3 tidak terpotong dan tidak ada lembar kosong di akhir. Bila ada lembar kosong atau baris terpotong di bawah, kecilkan pengaman `PAGE_H` di skrip (angka `- 3` mm jadi `- 6`)
-- Catatan: kapasitas lembar 2 dst. lebih sedikit dari lembar 1 karena kop ikut tercetak lagi.
+### 10.3 Cetak A4 berhalaman banyak: kop hanya di lembar pertama (DIKEMBALIKAN seperti semula)
+Keputusan: kop (logo, NOTA/INVOICE, nomor, tanggal, Kepada Yth, tanggal pengiriman) **tidak diulang** di lembar kedua dan seterusnya. Lembar berikutnya langsung melanjutkan tabel item; blok penutup (Note/total/rekening/tanda tangan/stempel) tetap di akhir nota. Revisi sebelumnya (skrip `a4-paginate` yang mengulang kop di tiap lembar) dibatalkan.
+- [x] Hapus skrip `a4-paginate` dan CSS `.page` di `resources/views/penjualan/print-a4.blade.php`
+- [x] Nota kembali berupa satu tabel yang dipecah otomatis oleh browser; judul kolom (No, Nama Barang, Qty, Satuan, Harga, Jumlah) tetap berulang di lembar berikutnya lewat `thead { display: table-header-group }`
+- [x] Margin atas/bawah tiap lembar tetap lewat `@page { margin: 10mm 0 }`; baris item tidak terpotong; blok total + tanda tangan tetap satu blok (`.closing`)
+- [x] Pengaturan kerapatan baris (10.2) tidak berubah
+- [ ] Uji cetak nyata di printer (nota 25 dan 60 barang): cek kop hanya di lembar 1, lembar 2 dst. langsung tabel, tidak ada lembar kosong di akhir
+
+---
+
+## 11. Laporan HPP Batch & Margin (transparansi HPP lama vs HPP baru)
+
+Kebutuhan: tidak bisa melihat secara transparan HPP lama dan HPP baru yang dipakai. Contoh: telur batch lama HPP 5.000, batch baru HPP 7.000, harga jual 8.000 → harus terlihat batch mana yang terjual, HPP yang jadi dasar laba, HPP yang jadi acuan harga jual, dan efeknya ke margin.
+
+### Aturan sistem yang diperlihatkan (tidak diubah)
+- Stok keluar **FIFO** per batch (batch tertua dulu), `CashierSaleService::lockedStocksForCartItem`.
+- **HPP Batch** (`penjualan_items.hpp`) = biaya asli batch yang terjual → dasar **laba**.
+- **HPP Terbaru** (`LatestHpp`) = HPP batch terbaru yang masih tersedia → dasar **harga jual**, berlaku untuk semua batch.
+- HPP terbaru saat nota dibuat dibaca ulang dari snapshot nota: `hpp_setelah_pajak - pajak_amount` (tanpa kolom/migration baru).
+
+### TODO
+- [x] Service `HppBatchReportService` (turunan `OutletLaporanService`: filter outlet, rentang tanggal, retur, dan voucher sama dengan Laporan Penjualan, file lama tidak diubah)
+- [x] Export Excel 3 sheet `OutletHppBatchExport`
+  - **Ringkasan Produk**: qty terjual, jumlah HPP berbeda, HPP terendah/tertinggi/rata-rata, HPP terbaru saat ini, harga jual rata-rata, penjualan bersih, total HPP, laba, margin
+  - **Penjualan per Batch**: per baris nota → batch terjual, HPP batch, HPP terbaru (acuan), selisih, harga jual, voucher, laba, margin, efek selisih ke laba
+  - **Posisi Batch Stok**: batch yang masih ada → HPP batch, HPP terbaru, urutan FIFO, batch acuan harga jual, harga jual saat ini, laba/unit, nilai persediaan
+- [x] PDF `exports/pdf/outlet/hpp-batch.blade.php` (3 bagian sama; tombol PDF tetap ikut `LAPORAN_SHOW_PDF`)
+- [x] Controller `LaporanHppController` (`export`, `pdf`), route `laporan.outlet.hpp-batch` dan `laporan.pdf.outlet.hpp-batch`
+- [x] Didaftarkan di `config/laporan.php` → Laporan Outlet > Stok > "Laporan HPP Batch & Margin" (filter tanggal + outlet, role sama seperti All Stock)
+- [ ] Uji di aplikasi nyata (belum dijalankan; hanya lolos cek sintaks):
+  - [ ] Skenario telur: batch 5.000 (stok lama) + batch 7.000 (belanja baru), harga jual tetap 8.000 → jual melewati dua batch; di sheet "Penjualan per Batch" muncul 2 baris: HPP batch 5.000 laba 3.000/unit dan HPP batch 7.000 laba 1.000/unit, HPP terbaru (acuan) keduanya 7.000
+  - [ ] Sheet "Posisi Batch Stok": batch 5.000 urutan FIFO 1, batch 7.000 urutan 2 dan bertanda "Ya" di Batch Acuan Harga Jual
+  - [ ] Total laba sheet Ringkasan = total laba sheet Penjualan per Batch; penjualan bersih sama dengan Laporan Penjualan Outlet di periode yang sama
+  - [ ] Nota yang sebagian diretur: qty dan laba hanya menghitung sisa qty
+  - [ ] Pilih satu outlet dan semua outlet; user staff-outlet hanya melihat outletnya
+  - [ ] Nota lama sebelum aturan HPP batch: kolom HPP Terbaru (acuan) bisa sama dengan HPP batch (snapshot lama), ini wajar
+- Catatan: "Penjualan Bersih" = harga jual x qty dikurangi alokasi voucher; rafaksi/promosi sudah tercermin di harga jual item. "Efek Selisih HPP ke Laba" = (HPP terbaru - HPP batch) x qty, positif berarti laba lebih besar karena batch yang terjual lebih murah dari HPP acuan harga.

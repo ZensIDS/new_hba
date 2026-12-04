@@ -116,15 +116,6 @@
         .ship .h { background: var(--navy); color: #fff; font-size: 9pt; padding: 1mm 2mm; }
         .ship .v { background: var(--gray-dark); color: #fff; font-size: 11pt; padding: 1.5mm 2mm; }
 
-        /* ===== Halaman: tiap lembar = KOP penuh + tabel item (judul kolom) ; lembar terakhir + blok penutup =====
-           Disusun oleh skrip di bawah (a4-paginate) supaya kop tampil di SETIAP lembar. */
-        .page { display: flow-root; }
-        @media print {
-            .page { break-after: page; page-break-after: always; }
-            .page:last-child { break-after: auto; page-break-after: auto; }
-        }
-        @media screen { .page + .page { margin-top: 10mm; padding-top: 6mm; border-top: 1px dashed #aaa; } }
-
         /* ===== Tabel item ===== */
         table.items { width: 100%; border-collapse: collapse; }
         table.items thead { display: table-header-group; } /* header diulang di halaman berikutnya */
@@ -196,7 +187,7 @@
 <body>
 <div class="sheet">
 
-    <div class="kop">{{-- KOP: disalin ke setiap lembar --}}
+    <div class="kop">
     {{-- Header --}}
     <div class="head">
         <div class="head-left">
@@ -349,74 +340,6 @@
             3. Aktifkan <b>Background graphics</b> supaya warna biru tua &amp; abu-abu ikut tercetak, dan matikan <b>Headers and footers</b>.
         </div>
     </div>
-
-    <script id="a4-paginate">
-        // Bagi nota ke beberapa lembar A4. Setiap lembar memuat KOP penuh + judul kolom tabel; sisa item berlanjut di
-        // lembar berikutnya; blok total / rekening / tanda tangan / stempel hanya di lembar TERAKHIR.
-        // Tanpa JavaScript, nota tetap tercetak (satu tabel yang dipecah otomatis oleh browser, tanpa kop berulang).
-        (function () {
-            var MM = 96 / 25.4;
-            var PAGE_H = (297 - 20 - 3) * MM; // tinggi A4 - margin @page 10mm atas+bawah - 3mm pengaman
-            var sheet = document.querySelector('.sheet');
-            if (!sheet) return;
-            var kop = sheet.querySelector('.kop');
-            var table = sheet.querySelector('table.items');
-            var closing = sheet.querySelector('.closing');
-            if (!kop || !table || !table.tHead || !table.tBodies[0] || !closing) return;
-
-            var src = {
-                kop: kop.cloneNode(true),
-                thead: table.tHead.cloneNode(true),
-                rows: Array.prototype.map.call(table.tBodies[0].rows, function (r) { return r.cloneNode(true); }),
-                closing: closing.cloneNode(true)
-            };
-
-            function newPage() {
-                var page = document.createElement('div');
-                page.className = 'page';
-                page.appendChild(src.kop.cloneNode(true));
-                var t = document.createElement('table');
-                t.className = 'items';
-                t.appendChild(src.thead.cloneNode(true));
-                var body = document.createElement('tbody');
-                t.appendChild(body);
-                page.appendChild(t);
-                sheet.appendChild(page);
-                return { page: page, body: body };
-            }
-
-            function build() {
-                while (sheet.firstChild) sheet.removeChild(sheet.firstChild);
-                var cur = newPage();
-                src.rows.forEach(function (row) {
-                    var r = row.cloneNode(true);
-                    cur.body.appendChild(r);
-                    if (cur.page.offsetHeight > PAGE_H && cur.body.rows.length > 1) {
-                        cur.body.removeChild(r);
-                        cur = newPage();
-                        cur.body.appendChild(r);
-                    }
-                });
-                // Blok penutup di lembar terakhir. Bila tidak muat, item terakhir ikut pindah bersamanya
-                // supaya lembar terakhir tidak hanya berisi total tanpa satu pun baris tabel.
-                var end = src.closing.cloneNode(true);
-                cur.page.appendChild(end);
-                if (cur.page.offsetHeight > PAGE_H && cur.body.rows.length > 1) {
-                    var last = cur.body.rows[cur.body.rows.length - 1];
-                    cur.page.removeChild(end);
-                    cur.body.removeChild(last);
-                    cur = newPage();
-                    cur.body.appendChild(last);
-                    cur.page.appendChild(end);
-                }
-            }
-
-            build();
-            // Logo/font bisa mengubah tinggi kop setelah dimuat -> susun ulang (hasilnya sama bila tidak berubah).
-            window.addEventListener('load', build);
-            window.addEventListener('beforeprint', build);
-        })();
-    </script>
 
     @if (request('auto'))
         <script>

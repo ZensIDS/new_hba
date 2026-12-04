@@ -194,6 +194,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|
     Route::get('/laporan/outlet/rafaksi', [LaporanController::class, 'exportOutletRafaksi'])->name('laporan.outlet.rafaksi');
     Route::get('/laporan/outlet/retur', [LaporanController::class, 'exportOutletRetur'])->name('laporan.outlet.retur');
     Route::get('/laporan/outlet/all-stock', [LaporanController::class, 'exportOutletAllStock'])->name('laporan.outlet.all-stock');
+    Route::get('/laporan/outlet/hpp-batch', [\App\Http\Controllers\LaporanHppController::class, 'export'])->name('laporan.outlet.hpp-batch');
     Route::get('/laporan/pembelian/{id?}', [LaporanController::class, 'exportPembelian'])->name('laporan.pembelian');
     Route::get('/laporan/pickinglist/{id?}', [LaporanController::class, 'exportPickingList'])->name('laporan.pickinglist');
     Route::get('/laporan/request-order/{id?}', [LaporanController::class, 'exportRequestOrder'])->name('laporan.request-order');
@@ -333,6 +334,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|
     Route::get('/laporan/pdf/outlet/rafaksi', [LaporanController::class, 'pdfOutletRafaksi'])->name('laporan.pdf.outlet.rafaksi');
     Route::get('/laporan/pdf/outlet/retur', [LaporanController::class, 'pdfOutletRetur'])->name('laporan.pdf.outlet.retur');
     Route::get('/laporan/pdf/outlet/all-stock', [LaporanController::class, 'pdfOutletAllStock'])->name('laporan.pdf.outlet.all-stock');
+    Route::get('/laporan/pdf/outlet/hpp-batch', [\App\Http\Controllers\LaporanHppController::class, 'pdf'])->name('laporan.pdf.outlet.hpp-batch');
 });
 
 // Customer & daftar payment method dipakai langsung oleh halaman kasir (POS),
