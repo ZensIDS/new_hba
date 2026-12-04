@@ -5,7 +5,9 @@ import Swal from "sweetalert2";
 import { formatRupiah } from "../utils";
 
 // Kasir mode klik (tanpa scan, tanpa shortcut keyboard):
-// "Tambah Produk" -> popup produk -> klik produk -> atur jumlah -> PROSES -> pilih format & cetak.
+// "Tambah Produk" -> popup produk -> klik produk -> atur jumlah -> PRATINJAU INVOICE (disimpan sebagai draft,
+// stok belum berkurang) -> di halaman pratinjau: Proses Invoice | Edit Pesanan | Hapus Draft.
+// "Simpan Draft" = hold: pesanan disimpan dulu & keranjang dikosongkan untuk melayani pelanggan lain.
 // Metode pembayaran & uang diterima ditentukan server (payment_methods.id = 1, dibayar pas).
 
 const roundQty = (value) => Math.round(Number(value || 0) * 1000) / 1000;
@@ -43,7 +45,9 @@ const Cart = () => {
     const [modalOpen, setModalOpen] = useState(false);
     const [search, setSearch] = useState("");
     const [customers, setCustomers] = useState([]);
-    const [customerId, setCustomerId] = useState("");
+    const [customerId, setCustomerId] = useState(window.POS_RESUME_CUSTOMER ? String(window.POS_RESUME_CUSTOMER) : "");
+    const [drafts, setDrafts] = useState([]);
+    const [draftsOpen, setDraftsOpen] = useState(false);
     const [error, setError] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const submitLock = useRef(false);
@@ -61,6 +65,10 @@ const Cart = () => {
     const loadCart = () => axios.get("/cart?" + new URLSearchParams({ outlet_id: outlet.id }).toString())
         .then((response) => setCart(response.data || []))
         .catch((e) => setError(e.response?.data?.message || "Gagal memuat keranjang."));
+
+    const loadDrafts = () => axios.get("/penjualan-drafts?" + new URLSearchParams({ outlet_id: outlet.id }).toString(), { headers: { Accept: "application/json" } })
+        .then((response) => setDrafts(Array.isArray(response.data) ? response.data : []))
+        .catch(() => {});
 
     const loadProducts = (term = "", nextPage = 1) => {
         if (!productsUrl) return;
@@ -92,6 +100,7 @@ const Cart = () => {
 
     useEffect(() => {
         loadCart();
+        loadDrafts();
         axios.get("/customer", { headers: { Accept: "application/json" } })
             .then((response) => setCustomers(response.data || []))
             .catch(() => {});
@@ -162,44 +171,75 @@ const Cart = () => {
             .catch((e) => setError(e.response?.data?.message || `Gagal mengosongkan pesanan (${e.response?.status || "jaringan"}).`));
     };
 
-    const process = () => {
+    // Simpan keranjang sebagai draft (stok TIDAK berkurang, nomor invoice belum dibuat).
+    const saveDraft = (goPreview) => {
         if (submitLock.current || submitting) return;
         if (!cart.length) { setError("Belum ada produk di pesanan."); return; }
 
         submitLock.current = true;
         setSubmitting(true);
         setError("");
-        axios.post("/penjualan", {
+        axios.post("/penjualan-drafts", {
             outlet_id: outlet.id,
             customer_id: customerId || null,
         }).then((response) => {
+            if (goPreview) {
+                // Tetap terkunci sampai halaman pindah supaya tidak tersimpan dobel.
+                const url = new URL(response.data.preview_url, window.location.origin);
+                window.location.href = url.pathname + url.search;
+                return;
+            }
             submitLock.current = false;
             setSubmitting(false);
-            const sale = { code: response.data.order.code, print: response.data.print };
-            Swal.fire({
-                icon: "success",
-                title: "Penjualan tersimpan",
-                text: sale.code,
-                showCancelButton: true,
-                confirmButtonText: "Pilih Format & Cetak",
-                cancelButtonText: "Selesai",
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                reverseButtons: true,
-            }).then((result) => {
-                // Tidak auto cetak: halaman nota menampilkan pilihan format, lalu pengguna klik Print sendiri.
-                if (result.isConfirmed && sale.print) {
-                    const url = new URL(sale.print, window.location.origin);
-                    window.location.href = url.pathname + url.search;
-                } else {
-                    window.location.reload();
-                }
-            });
+            setCustomerId("");
+            loadCart();
+            loadDrafts();
+            Swal.fire({ icon: "success", title: "Draft tersimpan", text: "Pesanan disimpan. Stok belum berkurang.", timer: 1800, showConfirmButton: false });
         }).catch((e) => {
             submitLock.current = false;
             setSubmitting(false);
             const errors = e.response?.data?.errors;
-            setError((errors && Object.values(errors).flat().join(" ")) || e.response?.data?.message || "Proses gagal.");
+            setError((errors && Object.values(errors).flat().join(" ")) || e.response?.data?.message || "Gagal menyimpan draft.");
+        });
+    };
+
+    const resumeDraft = (draft, replace = false) => axios.post(`/penjualan-drafts/${draft.id}/resume`, { outlet_id: outlet.id, replace }, { headers: { Accept: "application/json" } })
+        .then((response) => {
+            setError("");
+            setCustomerId(response.data.customer_id ? String(response.data.customer_id) : "");
+            setDraftsOpen(false);
+            loadCart();
+            loadDrafts();
+        })
+        .catch((e) => {
+            if (e.response?.data?.need_replace) {
+                Swal.fire({
+                    icon: "question",
+                    title: "Keranjang masih berisi",
+                    text: "Ganti isi keranjang dengan draft ini? Pesanan yang sedang dibuat akan dikosongkan (tidak tersimpan).",
+                    showCancelButton: true,
+                    confirmButtonText: "Ganti",
+                    cancelButtonText: "Batal",
+                }).then((result) => { if (result.isConfirmed) resumeDraft(draft, true); });
+                return;
+            }
+            setError(e.response?.data?.message || "Gagal membuka draft.");
+            loadDrafts();
+        });
+
+    const deleteDraft = (draft) => {
+        Swal.fire({
+            icon: "warning",
+            title: "Hapus draft?",
+            text: "Stok tidak berubah. Draft yang dihapus tidak bisa dikembalikan.",
+            showCancelButton: true,
+            confirmButtonText: "Hapus",
+            cancelButtonText: "Batal",
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            axios.delete(`/penjualan-drafts/${draft.id}`, { headers: { Accept: "application/json" } })
+                .then(() => loadDrafts())
+                .catch((e) => { setError(e.response?.data?.message || "Gagal menghapus draft."); loadDrafts(); });
         });
     };
 
@@ -211,6 +251,9 @@ const Cart = () => {
                 </button>
                 <button type="button" className="btn btn-default" onClick={clearCart} disabled={!cart.length}>
                     <i className="fa fa-trash"></i> Kosongkan
+                </button>
+                <button type="button" className="btn btn-default" onClick={() => { loadDrafts(); setDraftsOpen(true); }}>
+                    <i className="fa fa-clock-o"></i> Draft{drafts.length > 0 && <span className="label label-warning" style={{ marginLeft: 6 }}>{drafts.length}</span>}
                 </button>
             </div>
 
@@ -257,10 +300,49 @@ const Cart = () => {
                     <b>{formatRupiah(grandTotal)}</b>
                 </div>
                 {error && <div className="alert alert-danger" style={{ margin: 0, padding: 8 }}>{error}</div>}
-                <button type="button" className="btn btn-primary btn-lg btn-block pos-easy-submit" onClick={process} disabled={submitting || !cart.length}>
-                    {submitting ? "Memproses..." : "PROSES"}
+                <button type="button" className="btn btn-primary btn-lg btn-block pos-easy-submit" onClick={() => saveDraft(true)} disabled={submitting || !cart.length}>
+                    {submitting ? "Menyimpan..." : "PRATINJAU INVOICE"}
                 </button>
+                <button type="button" className="btn btn-default btn-block" style={{ marginTop: 6 }} onClick={() => saveDraft(false)} disabled={submitting || !cart.length}>
+                    Simpan Draft (hold)
+                </button>
+                <small className="text-muted" style={{ display: "block", textAlign: "center", marginTop: 4 }}>
+                    Stok baru berkurang setelah invoice diproses dari halaman pratinjau.
+                </small>
             </div>
+
+            {draftsOpen && (
+                <div className="pos-modal" role="dialog" aria-modal="true" onClick={() => setDraftsOpen(false)}>
+                    <div className="pos-modal-box" onClick={(e) => e.stopPropagation()}>
+                        <div className="pos-modal-head">
+                            <b style={{ fontSize: 18 }}>Draft Penjualan</b>
+                            <button type="button" className="btn btn-success btn-lg" onClick={() => setDraftsOpen(false)}>Tutup</button>
+                        </div>
+                        <div className="pos-modal-body" style={{ display: "block" }}>
+                            {!drafts.length && <p className="text-muted text-center">Belum ada draft.</p>}
+                            {drafts.map((draft) => (
+                                <div className="pos-easy-item" key={draft.id}>
+                                    <div className="pos-easy-item-top">
+                                        <span className="pos-easy-item-name">
+                                            Draft #{draft.id} &middot; {draft.customer}
+                                        </span>
+                                        <small className="text-muted">{draft.created_at}{draft.creator ? ` · ${draft.creator}` : ""}</small>
+                                    </div>
+                                    <div style={{ margin: "4px 0 8px", fontSize: 13 }}>
+                                        {draft.items.join(", ")}{draft.more > 0 ? ` +${draft.more} lainnya` : ""}
+                                        <span className="text-muted"> ({draft.item_count} produk)</span>
+                                    </div>
+                                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                        <a className="btn btn-primary" href={draft.preview_url}>Pratinjau &amp; Proses</a>
+                                        <button type="button" className="btn btn-default" onClick={() => resumeDraft(draft)}>Edit di Kasir</button>
+                                        <button type="button" className="btn btn-link text-danger" onClick={() => deleteDraft(draft)}>Hapus</button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {modalOpen && (
                 <div className="pos-modal" role="dialog" aria-modal="true" onClick={() => setModalOpen(false)}>

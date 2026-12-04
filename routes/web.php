@@ -73,6 +73,13 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin|
     Route::get('/penjualan/{penjualan}/detail', [PenjualanController::class, 'detail'])->name('penjualan.detail');
     Route::resource('/penjualan', PenjualanController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
     Route::get('/penjualan/{penjualan}/print', [PenjualanController::class, 'print'])->name('penjualan.print');
+    // Draft / hold penjualan kasir: simpan -> pratinjau invoice -> proses (stok baru berkurang saat proses).
+    Route::get('/penjualan-drafts', [\App\Http\Controllers\PenjualanDraftController::class, 'index'])->name('penjualan-drafts.index');
+    Route::post('/penjualan-drafts', [\App\Http\Controllers\PenjualanDraftController::class, 'store'])->name('penjualan-drafts.store');
+    Route::get('/penjualan-drafts/{penjualan_draft}', [\App\Http\Controllers\PenjualanDraftController::class, 'show'])->name('penjualan-drafts.show');
+    Route::post('/penjualan-drafts/{penjualan_draft}/resume', [\App\Http\Controllers\PenjualanDraftController::class, 'resume'])->name('penjualan-drafts.resume');
+    Route::post('/penjualan-drafts/{penjualan_draft}/confirm', [\App\Http\Controllers\PenjualanDraftController::class, 'confirm'])->name('penjualan-drafts.confirm');
+    Route::delete('/penjualan-drafts/{penjualan_draft}', [\App\Http\Controllers\PenjualanDraftController::class, 'destroy'])->name('penjualan-drafts.destroy');
     Route::get('/refundPenjualan/invoices', [RefundPenjualanController::class, 'invoices'])->name('refundPenjualan.invoices');
     Route::get('/refundPenjualan/products', [RefundPenjualanController::class, 'products'])->name('refundPenjualan.products');
     Route::get('/refundPenjualan/stocks', [RefundPenjualanController::class, 'stocks'])->name('refundPenjualan.stocks');

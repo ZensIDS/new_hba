@@ -26,6 +26,7 @@
     <script>
         window.outlet = @json($outlet);
         window.POS_OUTLET_ID = @json($outlet->id);
+        window.POS_RESUME_CUSTOMER = @json(session('pos_customer_id'));
         window.POS_PRODUCTS_URL = @json(route('outlet.products', ['outlet' => $outlet->id]));
         window.user = @json(auth()->user());
     </script>

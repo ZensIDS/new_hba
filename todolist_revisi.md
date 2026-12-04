@@ -286,3 +286,49 @@ Kebutuhan: setiap habis belanja langsung jangan langsung masuk stok. Simpan dulu
   - [ ] Draft dengan nomor batch sama dengan batch yang sudah ada tetapi HPP berbeda -> konfirmasi ditolak dengan pesan jelas, tidak ada stok yang setengah masuk
   - [ ] Staff outlet hanya melihat draft/belanja outletnya; admin gudang/owner bisa memilih outlet
 - Catatan: pembelian lama (sebelum fitur ini) berstatus `received` dan tidak berubah. Tanggal di kartu stok mengikuti waktu **konfirmasi** (saat stok benar-benar masuk); tanggal belanja tetap terlihat sebagai Tanggal pada belanjaan.
+
+
+---
+
+## 13. Penjualan Kasir (/outlet/{id}): Draft + Pratinjau Invoice dulu, stok berkurang setelah diproses
+
+Kebutuhan: setelah klik proses, invoice langsung jadi dan stok langsung berkurang, sehingga kalau ada salah input barang pengguna bingung. Dibuat mirip hold/draft di Belanja Langsung: simpan dulu sebagai draft, **pratinjau invoice**, baru **Proses Invoice**.
+
+### Akar masalah
+`Cart.jsx` -> tombol PROSES memanggil `POST /penjualan` -> `CashierSaleService::checkout()` yang sekaligus membuat nomor invoice, mengurangi stok (FIFO), mencatat transaksi, dan mengosongkan keranjang. Tidak ada langkah tinjau.
+
+### Keputusan implementasi
+- Draft disimpan di **tabel terpisah** (`penjualan_drafts` + `penjualan_draft_items`), bukan di `penjualans`. Akibatnya draft otomatis **tidak bisa bocor** ke laporan, dashboard, export, refund, dan nomor invoice tidak terpakai oleh draft.
+- Draft hanya menyimpan produk + qty + pelanggan. Harga, promo, voucher, dan batch stok dihitung **saat pratinjau dan saat diproses** dengan rumus checkout yang sama (satu kode: `CashierSaleService::calculate()`), jadi angka pratinjau = angka invoice (selama stok/harga tidak berubah di antaranya).
+- Tombol kasir: **PRATINJAU INVOICE** (simpan draft lalu buka pratinjau) dan **Simpan Draft (hold)** (simpan, keranjang kosong untuk pelanggan lain). Tombol **Draft (n)** membuka daftar draft: Pratinjau & Proses, Edit di Kasir, Hapus.
+- Halaman pratinjau memakai nota A4 yang sama, bertanda air **DRAFT** dan tulisan "nomor dibuat saat diproses". Tombol: **Proses Invoice**, **Edit Pesanan**, **Kembali ke Kasir**, **Hapus Draft**.
+- **Proses Invoice** = `checkoutDraft()`: draft dikunci per baris (klik ganda / dua perangkat tidak membuat dua invoice), stok dikurangi, nomor invoice dibuat (aturan nomor per outlet tetap berlaku), draft ditandai `processed`. Bila stok kurang, seluruh proses dibatalkan dan draft tetap utuh.
+- Bila stok tidak cukup saat pratinjau, halaman menampilkan alasan + isi draft dan tombol Edit/Hapus (tanpa tombol proses).
+- **Edit Pesanan**: isi draft dikembalikan ke keranjang kasir dan draft lama dihapus (simpan lagi untuk membuat draft baru). Bila keranjang sedang terisi, diminta konfirmasi ganti.
+- Hak akses: draft dikelola **pembuatnya**, serta owner/superadmin; kasir/staff hanya outletnya sendiri.
+- `POST /penjualan` (checkout langsung) tetap ada untuk kompatibilitas, tetapi layar kasir tidak lagi memakainya.
+
+### TODO
+- [x] Migration `2026_12_04_120000_create_penjualan_drafts_tables`
+- [x] Model `PenjualanDraft`, `PenjualanDraftItem`
+- [x] `CashierSaleService`: pecah menjadi `calculate()` / `process()` / `itemAttributes()`; tambah `previewDraft()` (tanpa lock, tanpa tulis) dan `checkoutDraft()`
+- [x] `PenjualanDraftController` (index, store, show/pratinjau, resume, confirm, destroy) + 6 route `penjualan-drafts`
+- [x] `InvoiceNumber::printDatesFor()` dipakai bersama oleh print nota dan pratinjau
+- [x] `print-a4.blade.php`: mode draft (tanda air, banner, tombol proses/edit/hapus)
+- [x] `penjualan-drafts/error.blade.php` (stok tidak cukup, dsb.)
+- [x] `Cart.jsx`: PRATINJAU INVOICE, Simpan Draft, daftar Draft; `outlets/show.blade.php`: pelanggan dipulihkan setelah Edit Pesanan
+- [x] Cek sintaks PHP + kompilasi JSX
+- [ ] Uji di aplikasi nyata. Jalankan `php artisan migrate` dan **`npm run build`** (Cart.jsx berubah), lalu:
+  - [ ] Isi keranjang -> PRATINJAU INVOICE -> halaman nota bertanda DRAFT; **stok & kartu stok belum berubah**, nomor invoice berikutnya belum terpakai, draft tidak muncul di /penjualan maupun laporan
+  - [ ] Di pratinjau klik **Edit Pesanan** -> kembali ke kasir dengan isi + pelanggan yang sama; ubah qty/tambah barang -> pratinjau lagi
+  - [ ] **Proses Invoice** -> invoice jadi dengan nomor sesuai aturan outlet, stok berkurang sesuai FIFO, halaman pilih format cetak muncul
+  - [ ] Klik Proses dua kali cepat / buka pratinjau di dua tab lalu proses keduanya -> hanya satu invoice, stok berkurang sekali
+  - [ ] **Simpan Draft (hold)** -> keranjang kosong; layani pelanggan lain; buka **Draft (n)** -> Pratinjau & Proses / Edit di Kasir / Hapus
+  - [ ] Edit di Kasir saat keranjang terisi -> muncul konfirmasi ganti
+  - [ ] Stok dikurangi pihak lain setelah draft dibuat (stok jadi kurang) -> pratinjau menampilkan pesan stok tidak cukup, tidak ada invoice/stok setengah jalan
+  - [ ] Harga/HPP/promo berubah setelah draft dibuat -> pratinjau menampilkan harga terbaru, invoice mengikuti pratinjau
+  - [ ] Hapus Draft -> hilang dari daftar, stok tidak berubah
+  - [ ] Kasir B tidak bisa membuka draft kasir A (403); owner bisa; kasir outlet lain tidak bisa
+  - [ ] Pelanggan non-Umum + pelanggan Umum: nama di pratinjau benar, nomor invoice memakai kode pelanggan saat diproses
+  - [ ] Nota yang sudah diproses: tombol cetak 58/80/faktur/A4 tetap normal (tidak ada tanda air DRAFT)
+- Catatan: draft yang sudah diproses tetap tersimpan di `penjualan_drafts` (status `processed`, terhubung ke `penjualan_id`) sebagai jejak; tidak tampil di daftar draft.

@@ -285,6 +285,19 @@ class InvoiceNumber
         return self::render($outlet, $customer, $at ?? now(), max(1, (int) ($settings['invoice_seq_start'] ?? 1)));
     }
 
+    /** Tanggal invoice / pengiriman / tanda tangan untuk print, sesuai aturan print outlet. */
+    public static function printDatesFor(?object $outlet, ?Carbon $at): array
+    {
+        $format = $outlet->print_date_format ?? null ?: 'd/m/Y';
+        $invoice = self::formatPrintDate($at, $format, (int) ($outlet->print_invoice_date_offset ?? 0));
+
+        return [
+            'invoice' => $invoice,
+            'ship' => self::formatPrintDate($at, $format, (int) ($outlet->print_ship_date_offset ?? 0)),
+            'sign' => $invoice, // tanggal tanda tangan ikut Tanggal Invoice
+        ];
+    }
+
     /** Tanggal untuk print: geser hari lalu format dengan bulan bahasa Indonesia. */
     public static function formatPrintDate(?Carbon $date, ?string $format, int $offset = 0): string
     {

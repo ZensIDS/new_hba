@@ -4,10 +4,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Nota {{ $invoiceNumber ?? $penjualan->code }}</title>
+    <title>{{ !empty($draft) ? 'Pratinjau Invoice (DRAFT)' : 'Nota '.($invoiceNumber ?? $penjualan->code) }}</title>
     <script>
         // Simpan pilihan kertas per-perangkat (sama dengan halaman struk 58 / 80 / faktur).
         (function () {
+            if (@json(!empty($draft))) return; // pratinjau draft tidak ikut pilihan kertas
             try {
                 var url = new URL(window.location.href);
                 var chosen = url.searchParams.get('paper');
@@ -164,6 +165,12 @@
         .sign .box .ttd { left: 20mm; top: 2mm; width: 40mm; }
         .sign .name { border-top: 1px solid #000; padding-top: 1mm; margin: 0 6mm; font-weight: normal; font-size: 10pt; }
 
+        /* Tanda air pratinjau: ikut tercetak bila draft di-print, supaya tidak tertukar dengan invoice asli. */
+        .draft-mark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; transform: rotate(-24deg); font-size: 64pt; font-weight: bold; color: rgba(200, 30, 30, .16); letter-spacing: 4px; pointer-events: none; z-index: 5; }
+        .draft-banner { background: #fff3cd; border: 1px solid #e6c34d; color: #6b5300; padding: 8px 10px; border-radius: 4px; font-size: 13px; line-height: 1.5; margin-bottom: 8px; text-align: left; }
+        .no-print .btn-danger-o { color: #b00020; border-color: #b00020; }
+        .no-print .btn-success { background: #1b7f3b; color: #fff; border-color: #1b7f3b; font-weight: bold; }
+
         /* ===== Tampilan layar saja ===== */
         @media screen {
             body { background: #e9ecef; }
@@ -185,6 +192,9 @@
 </head>
 
 <body>
+@if (!empty($draft))
+    <div class="draft-mark">DRAFT</div>
+@endif
 <div class="sheet">
 
     <div class="kop">
@@ -197,7 +207,7 @@
             <div class="doc-title">NOTA/INVOICE</div>
             <div class="nomor">
                 <div class="lbl">Nomor :</div>
-                <div class="val">{{ $invoiceNumber ?? $penjualan->code }}</div>
+                <div class="val">{{ !empty($draft) ? 'DRAFT - nomor dibuat saat diproses' : ($invoiceNumber ?? $penjualan->code) }}</div>
             </div>
         </div>
     </div>
@@ -325,6 +335,26 @@
 </div>{{-- /.sheet --}}
 
     <div class="no-print">
+        @if (!empty($draft))
+            <div class="draft-banner">
+                <b>PRATINJAU - invoice belum dibuat.</b> Stok belum berkurang dan nomor invoice belum ada.
+                Periksa barang, jumlah, dan harga. Jika sudah benar klik <b>Proses Invoice</b>; jika ada yang salah klik <b>Edit Pesanan</b>.
+            </div>
+            <form method="POST" action="{{ route('penjualan-drafts.confirm', $draft) }}" onsubmit="if (this.dataset.sent) return false; if (!confirm('Proses invoice sekarang? Stok akan berkurang dan nomor invoice dibuat.')) return false; this.dataset.sent = 1;">
+                @csrf
+                <button type="submit" class="btn-success">Proses Invoice (kurangi stok)</button>
+            </form>
+            <form method="POST" action="{{ route('penjualan-drafts.resume', $draft) }}">
+                @csrf
+                <button type="submit" class="primary">Edit Pesanan (kembali ke kasir)</button>
+            </form>
+            <a href="{{ route('outlet.show', $penjualan->outlet_id) }}">Kembali ke Kasir (draft tetap tersimpan)</a>
+            <form method="POST" action="{{ route('penjualan-drafts.destroy', $draft) }}" onsubmit="return confirm('Hapus draft ini? Stok tidak berubah.');">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn-danger-o">Hapus Draft</button>
+            </form>
+        @else
         <a href="{{ route('outlet.show', $penjualan->outlet_id) }}">Kembali</a>
         <button type="button" class="primary" onclick="window.print(); return false;">Print Nota A4</button>
         <div class="papers">
@@ -339,9 +369,11 @@
             2. Margins: <b>None</b> atau Default (hasilnya sama), Scale: <b>100%</b> (jangan "Fit to page").<br>
             3. Aktifkan <b>Background graphics</b> supaya warna biru tua &amp; abu-abu ikut tercetak, dan matikan <b>Headers and footers</b>.
         </div>
+    
+        @endif
     </div>
 
-    @if (request('auto'))
+    @if (request('auto') && empty($draft))
         <script>
             (function () {
                 var printed = false;

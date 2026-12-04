@@ -336,19 +336,7 @@ class PenjualanController extends Controller
     /** Tanggal untuk print (tanpa jam): invoice, pengiriman, dan tanda tangan, sesuai aturan outlet. */
     private function printDates(Penjualan $penjualan): array
     {
-        $outlet = $penjualan->outlet;
-        $at = $penjualan->created_at;
-        $format = $outlet?->print_date_format ?: 'd/m/Y';
-        $invoiceOffset = (int) ($outlet?->print_invoice_date_offset ?? 0);
-        $shipOffset = (int) ($outlet?->print_ship_date_offset ?? 0);
-
-        $invoice = InvoiceNumber::formatPrintDate($at, $format, $invoiceOffset);
-
-        return [
-            'invoice' => $invoice,
-            'ship' => InvoiceNumber::formatPrintDate($at, $format, $shipOffset),
-            'sign' => $invoice, // tanggal tanda tangan ikut Tanggal Invoice
-        ];
+        return InvoiceNumber::printDatesFor($penjualan->outlet, $penjualan->created_at);
     }
 
     // public function edit(Penjualan $penjualan)
