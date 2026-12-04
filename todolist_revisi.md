@@ -244,3 +244,45 @@ Kebutuhan: tidak bisa melihat secara transparan HPP lama dan HPP baru yang dipak
   - [ ] Pilih satu outlet dan semua outlet; user staff-outlet hanya melihat outletnya
   - [ ] Nota lama sebelum aturan HPP batch: kolom HPP Terbaru (acuan) bisa sama dengan HPP batch (snapshot lama), ini wajar
 - Catatan: "Penjualan Bersih" = harga jual x qty dikurangi alokasi voucher; rafaksi/promosi sudah tercermin di harga jual item. "Efek Selisih HPP ke Laba" = (HPP terbaru - HPP batch) x qty, positif berarti laba lebih besar karena batch yang terjual lebih murah dari HPP acuan harga.
+
+---
+
+## 12. Belanja Langsung (/outlet-purchases): Draft dulu, stok bertambah setelah dikonfirmasi
+
+Kebutuhan: setiap habis belanja langsung jangan langsung masuk stok. Simpan dulu sebagai **Draft** (hold) supaya bisa ditambah barang atau diedit bila ada yang salah. Yang membuat status "tersimpan" dan **menambah stok** adalah orang yang belanja tadi.
+
+### Akar masalah
+`OutletPurchaseController@store` langsung memanggil `OutletStockService::receive()` (stok + kartu stok) dan status langsung `received`. Tidak ada edit, tambah barang, atau hapus sama sekali (route hanya index/create/store/show).
+
+### Keputusan implementasi
+- Status: **draft** (belum menyentuh stok) dan **received** (sudah masuk stok). Kolom `status` sudah ada; tambahan kolom `confirmed_at` dan `confirmed_by`.
+- Form tambah **selalu** menyimpan draft. Stok baru bertambah lewat tombol **Simpan & Tambah Stok** di halaman detail (ada dialog konfirmasi).
+- Draft boleh: **Edit / tambah / hapus barang**, ganti supplier/tanggal/outlet, **Hapus Draft**. Setelah dikonfirmasi: tidak bisa diedit atau dihapus dari menu ini.
+- Siapa yang boleh mengelola draft (edit/konfirmasi/hapus): **pembuatnya**, serta **owner dan superadmin** bila pembuatnya berhalangan. Diatur di satu method `OutletPurchaseController::canManageDraft()`.
+- Kode (`POUT-...`) dan nomor batch dibuat saat draft disimpan dan **tidak berganti** saat dikonfirmasi. Batch/FIFO tetap dibuat saat konfirmasi (batch stok baru lahir pada saat itu).
+- Konfirmasi dikunci per baris (`lockForUpdate`): klik ganda atau dua perangkat **tidak menambah stok dua kali**. Bila ada kegagalan (mis. batch sudah ada dengan HPP berbeda) seluruh konfirmasi dibatalkan, tidak ada stok yang setengah masuk, draft tetap utuh.
+
+### TODO
+- [x] Migration `2026_12_04_090000_add_draft_confirmation_to_outlet_purchases_table` (`confirmed_at`, `confirmed_by`, index outlet+status; data lama `received` diisi tanggal konfirmasinya dari `created_at`)
+- [x] Model `OutletPurchase`: konstanta status, `isDraft()`, scope `draft()` / `notDraft()`, relasi `confirmer`
+- [x] Controller: `store` -> draft; `edit`, `update`, `confirm` (tambah stok), `destroy` (hanya draft); `authorizeOutlet` memakai request terpisah agar outlet di form edit bisa diubah
+- [x] Route: `edit`, `update`, `destroy` + `POST /outlet-purchases/{id}/confirm`
+- [x] Form bersama `outlet-purchases/form.blade.php` (tambah dan edit draft); baris barang draft terisi ulang (produk, qty desimal, harga tersimpan, batch lama, expired); produk yang sudah tidak ada di daftar supplier tetap tampil
+- [x] Daftar: kolom Dibuat oleh + Status (Draft / Masuk Stok), filter Semua / Draft / Masuk Stok, pengingat jumlah draft yang belum masuk stok
+- [x] Detail: banner draft, tombol Edit, Simpan & Tambah Stok, Hapus Draft; setelah masuk stok tampil siapa dan kapan dikonfirmasi
+- [x] Draft **tidak bocor** ke laporan: kartu stok toko (`OwnerStockController`, baris "stok masuk" untuk item tanpa pergerakan) dan frekuensi PO di laporan minimal stok (`OutletLaporanService`) kini memakai `notDraft()`. Daftar stok, HPP terbaru, dan laporan HPP batch membaca batch stok sehingga draft otomatis tidak terhitung
+- [x] Diuji di browser (Chromium + jQuery): JS form edit draft mengisi ulang 3 baris dengan benar (harga tersimpan tidak tertimpa HPP terbaru, qty 1,25 pada produk desimal, batch lama, expired, produk hilang dari daftar), ganti supplier dan tambah baru tetap normal, tanpa error JS
+- [ ] Uji di aplikasi nyata (kode PHP belum dijalankan; hanya lolos cek sintaks). Jalankan `php artisan migrate`, lalu:
+  - [ ] Buat belanja baru -> status **Draft**, **Stock Toko dan kartu stok belum berubah**
+  - [ ] Edit draft: tambah barang, ubah qty/harga, hapus satu baris, ganti tanggal -> tersimpan, stok tetap belum berubah
+  - [ ] Klik **Simpan & Tambah Stok** -> status **Masuk Stok**, stok bertambah sesuai qty, ada batch baru dengan HPP = harga beli, muncul di kartu stok
+  - [ ] Klik konfirmasi dua kali cepat / buka dua tab lalu konfirmasi keduanya -> stok bertambah **sekali saja**
+  - [ ] Setelah Masuk Stok: tombol Edit/Hapus tidak ada; membuka `/outlet-purchases/{id}/edit` langsung -> ditolak dengan pesan
+  - [ ] User lain (bukan pembuat, bukan owner) membuka detail draft -> tidak ada tombol Edit/Konfirmasi/Hapus; akses langsung ke edit/konfirmasi -> 403
+  - [ ] Owner membuka draft milik staff -> bisa mengedit dan mengonfirmasi
+  - [ ] Hapus draft -> hilang dari daftar, stok tidak berubah; pembelian yang sudah Masuk Stok tidak bisa dihapus
+  - [ ] Draft tidak muncul di kartu stok toko dan tidak menambah hitungan frekuensi PO (Laporan Outlet > Minimal Stock)
+  - [ ] Skenario HPP: stok lama telur HPP 5.000, buat draft telur 7.000 -> HPP terbaru (harga beli default form berikutnya) **belum** berubah selama draft; setelah dikonfirmasi baru menjadi 7.000
+  - [ ] Draft dengan nomor batch sama dengan batch yang sudah ada tetapi HPP berbeda -> konfirmasi ditolak dengan pesan jelas, tidak ada stok yang setengah masuk
+  - [ ] Staff outlet hanya melihat draft/belanja outletnya; admin gudang/owner bisa memilih outlet
+- Catatan: pembelian lama (sebelum fitur ini) berstatus `received` dan tidak berubah. Tanggal di kartu stok mengikuti waktu **konfirmasi** (saat stok benar-benar masuk); tanggal belanja tetap terlihat sebagai Tanggal pada belanjaan.

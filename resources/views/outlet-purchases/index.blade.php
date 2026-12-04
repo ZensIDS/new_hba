@@ -9,17 +9,37 @@
         <div class="alert alert-info">
             Gunakan halaman ini hanya jika outlet membeli barang langsung dari supplier.
             Barang dari Gudang tidak diinput di sini; gunakan <strong>Delivery Order (Outbound)</strong>.
-            Setiap transaksi yang disimpan otomatis menambah saldo <strong>Stock Toko</strong> dan kartu stok.
+            Belanjaan disimpan sebagai <strong>Draft</strong> dulu (stok belum bertambah). Stock Toko dan kartu stok baru bertambah
+            setelah Anda klik <strong>Simpan &amp; Tambah Stok</strong> di detail belanjaan.
         </div>
+        @if(($draftCount ?? 0) > 0)
+            <div class="alert alert-warning" style="margin-bottom:10px;">
+                <i class="fa fa-clock-o"></i> Ada <strong>{{ $draftCount }}</strong> draft yang belum ditambahkan ke stok.
+                <a href="{{ route('outlet-purchases.index', array_merge(request()->except(['status', 'page']), ['status' => 'draft'])) }}">Lihat draft</a>
+            </div>
+        @endif
         <a href="{{ route('owner-stocks.index') }}" class="btn btn-default"><i class="fa fa-cubes"></i> Lihat Stock Toko</a>
         <a href="{{ route('outlet-purchases.create') }}" class="btn btn-success"><i class="fa fa-plus"></i> Tambah Belanja Langsung</a>
+        <div class="btn-group" style="margin-left:8px;">
+            <a href="{{ route('outlet-purchases.index', request()->except(['status', 'page'])) }}" class="btn btn-default {{ empty($status) ? 'active' : '' }}">Semua</a>
+            <a href="{{ route('outlet-purchases.index', array_merge(request()->except(['status', 'page']), ['status' => 'draft'])) }}" class="btn btn-default {{ ($status ?? null) === 'draft' ? 'active' : '' }}">Draft</a>
+            <a href="{{ route('outlet-purchases.index', array_merge(request()->except(['status', 'page']), ['status' => 'received'])) }}" class="btn btn-default {{ ($status ?? null) === 'received' ? 'active' : '' }}">Masuk Stok</a>
+        </div>
     </div>
     <div class="box-body table-responsive"><table class="table table-bordered table-striped">
-        <thead><tr><th>Kode</th><th>Tanggal</th><th>Outlet</th><th>Supplier</th><th>Subtotal</th><th>Aksi</th></tr></thead>
-        <tbody>@forelse($purchases as $purchase)<tr>
-            <td>{{ $purchase->code }}</td><td>{{ optional($purchase->purchase_date)->format('Y-m-d') }}</td><td>{{ $purchase->outlet?->name }}</td><td>{{ $purchase->supplier?->name }}</td><td>@currency($purchase->subtotal)</td>
-            <td><a href="{{ route('outlet-purchases.show', $purchase) }}" class="btn btn-xs btn-info">Lihat</a></td>
-        </tr>@empty<tr><td colspan="6" class="text-center">Belum ada pembelian langsung.</td></tr>@endforelse</tbody>
+        <thead><tr><th>Kode</th><th>Tanggal</th><th>Outlet</th><th>Supplier</th><th>Dibuat oleh</th><th>Status</th><th>Subtotal</th><th>Aksi</th></tr></thead>
+        <tbody>@forelse($purchases as $purchase)
+            @php $canManage = $purchase->isDraft() && ((int) $purchase->created_by === (int) auth()->id() || auth()->user()->canAccess('owner')); @endphp
+            <tr>
+            <td>{{ $purchase->code }}</td><td>{{ optional($purchase->purchase_date)->format('Y-m-d') }}</td><td>{{ $purchase->outlet?->name }}</td><td>{{ $purchase->supplier?->name }}</td>
+            <td>{{ $purchase->creator?->name ?? '-' }}</td>
+            <td>@if($purchase->isDraft())<span class="label label-warning">Draft</span>@else<span class="label label-success">Masuk Stok</span>@endif</td>
+            <td>@currency($purchase->subtotal)</td>
+            <td>
+                <a href="{{ route('outlet-purchases.show', $purchase) }}" class="btn btn-xs btn-info">Lihat</a>
+                @if($canManage)<a href="{{ route('outlet-purchases.edit', $purchase) }}" class="btn btn-xs btn-warning">Edit</a>@endif
+            </td>
+        </tr>@empty<tr><td colspan="8" class="text-center">Belum ada pembelian langsung.</td></tr>@endforelse</tbody>
     </table>{{ $purchases->links() }}</div>
 </div></section>
 @endsection

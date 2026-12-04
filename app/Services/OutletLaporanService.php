@@ -425,6 +425,7 @@ class OutletLaporanService
         $products = Product::with('category')->whereIn('id', $productIds)->get()->keyBy('id');
         $outlets = Outlet::whereIn('id', $outletIds)->get()->keyBy('id');
         $poCounts = OutletPurchase::query()
+            ->notDraft() // draft belum dibeli/masuk stok, tidak dihitung sebagai frekuensi PO
             ->select('outlet_id', DB::raw('COUNT(*) as total'))
             ->whereDate('purchase_date', '>=', $windowStart->toDateString())
             ->whereDate('purchase_date', '<=', $windowEnd->toDateString())

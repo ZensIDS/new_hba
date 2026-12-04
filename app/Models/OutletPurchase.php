@@ -9,6 +9,12 @@ class OutletPurchase extends Model
 {
     use SoftDeletes;
 
+    /** Belum menambah stok; boleh diedit/ditambah barang/dihapus. */
+    public const STATUS_DRAFT = 'draft';
+
+    /** Sudah dikonfirmasi: stok toko & kartu stok sudah bertambah. */
+    public const STATUS_RECEIVED = 'received';
+
     protected $fillable = [
         'code',
         'outlet_id',
@@ -20,6 +26,8 @@ class OutletPurchase extends Model
         'paid_amount',
         'payment_method',
         'status',
+        'confirmed_at',
+        'confirmed_by',
         'notes',
     ];
 
@@ -27,7 +35,33 @@ class OutletPurchase extends Model
         'purchase_date' => 'date',
         'subtotal' => 'float',
         'paid_amount' => 'float',
+        'confirmed_at' => 'datetime',
     ];
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT;
+    }
+
+    /** Hanya draft. */
+    public function scopeDraft($query)
+    {
+        return $query->where('status', self::STATUS_DRAFT);
+    }
+
+    /**
+     * Semua yang BUKAN draft (= yang sudah masuk stok). Dipakai laporan/kartu stok supaya draft
+     * tidak pernah terhitung sebagai pembelian.
+     */
+    public function scopeNotDraft($query)
+    {
+        return $query->where('status', '!=', self::STATUS_DRAFT);
+    }
+
+    public function confirmer()
+    {
+        return $this->belongsTo(User::class, 'confirmed_by');
+    }
 
     public function outlet()
     {

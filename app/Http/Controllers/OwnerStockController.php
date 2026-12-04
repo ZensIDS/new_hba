@@ -275,7 +275,8 @@ class OwnerStockController extends Controller
 
         $purchaseItems = OutletPurchaseItem::with(['purchase.creator'])
             ->where('product_id', $request->product_id)
-            ->whereHas('purchase', fn ($query) => $query->where('outlet_id', $outletId))
+            // Draft belum menambah stok: jangan muncul sebagai "stok masuk" di kartu stok.
+            ->whereHas('purchase', fn ($query) => $query->where('outlet_id', $outletId)->notDraft())
             ->get();
         $purchaseIds = $purchaseItems->pluck('outlet_purchase_id')->unique()->values();
 
