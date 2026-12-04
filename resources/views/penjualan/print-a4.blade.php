@@ -65,6 +65,7 @@
             --gray-label: #cccccc;
             --pad-x: 12mm;   /* KALIBRASI: jarak isi dari tepi kiri/kanan kertas */
             --pad-y: 10mm;   /* KALIBRASI: jarak isi dari tepi atas/bawah kertas */
+            --row-pad-y: 0.6mm; /* KALIBRASI: jarak atas/bawah teks di setiap baris item (makin kecil = makin rapat) */
         }
         * { box-sizing: border-box; }
         html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -118,9 +119,9 @@
         /* ===== Tabel item ===== */
         table.items { width: 100%; border-collapse: collapse; }
         table.items thead { display: table-header-group; } /* header diulang di halaman berikutnya */
-        table.items thead th { background: var(--navy); color: #fff; font-size: 9.5pt; padding: 2mm 2mm; text-align: left; border-left: 1px solid #fff; }
+        table.items thead th { background: var(--navy); color: #fff; font-size: 9.5pt; padding: 1.5mm 2mm; text-align: left; border-left: 1px solid #fff; }
         table.items thead th:first-child { border-left: none; }
-        table.items tbody td { background: var(--gray-row); padding: 1.6mm 2mm; border-top: 1px solid #fff; border-left: 1px solid #fff; vertical-align: top; font-size: 10.5pt; }
+        table.items tbody td { background: var(--gray-row); padding: var(--row-pad-y) 2mm; border-top: 1px solid #fff; border-left: 1px solid #fff; vertical-align: top; font-size: 10.5pt; line-height: 1.15; }
         table.items tbody td:first-child { border-left: none; }
         table.items tbody tr { page-break-inside: avoid; }
         .c-no { width: 10mm; text-align: center; }

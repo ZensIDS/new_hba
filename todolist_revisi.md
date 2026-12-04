@@ -1,6 +1,6 @@
 # TODOLIST — Aturan Nomor Invoice per Outlet, Tanggal Print, & Tabel A4 Dinamis
 
-Status: **KODING SELESAI (Tahap 1–8). Tahap 9 (pengujian) perlu dijalankan di aplikasi nyata:** jalankan `php artisan migrate`, lalu uji checklist Tahap 9 dan cetak nyata di printer. Logika generator (token, geser tanggal, reset, validasi) sudah diuji terpisah (25 kasus lulus); tampilan A4 nota 2/15/40 barang sudah dicek lewat render PDF Chromium.
+Status: **KODING SELESAI (Tahap 1–8 + revisi lanjutan bagian 10). Tahap 9 (pengujian) perlu dijalankan di aplikasi nyata:** jalankan `php artisan migrate`, lalu uji checklist Tahap 9 dan cetak nyata di printer. Logika generator diuji lewat simulasi terpisah; tampilan A4 dicek lewat render PDF Chromium.
 
 ---
 
@@ -142,14 +142,14 @@ Pengaturan per outlet:
 - [ ] Uji cetak nyata di printer: nota 1, 2, 10, 15, dan 40 barang (render PDF 2/15/40 barang sudah OK; printer fisik belum)
 
 ### Tahap 9 — Pengujian
-- [ ] Dua outlet, customer sama, checkout bergantian → nomor urut **terpisah** per outlet
+- [ ] Dua outlet, customer sama, checkout bergantian → nomor urut **terpisah** per outlet — (simulasi logika lulus; uji di aplikasi)
 - [ ] Nota lama tetap tampil dengan `code` lama dan tidak berubah
 - [ ] Format beda tiap outlet tampil sesuai template masing-masing
 - [ ] Nomor di list = nomor di A4 = nomor di 58/80/faktur = nomor di laporan/export
-- [ ] Geser tanggal +1 / -1 → token tanggal di nomor benar, termasuk **pergantian bulan/tahun** (31 Des +1 → Januari tahun depan, dan reset urut mengikuti)
+- [ ] Geser tanggal +1 / -1 → token tanggal di nomor benar, termasuk **pergantian bulan/tahun** (31 Des +1 → Januari tahun depan, dan reset urut mengikuti) — (simulasi logika lulus; uji di aplikasi)
 - [ ] Reset per bulan, per tahun, tidak reset → urut kembali ke 1 / lanjut sesuai aturan
 - [ ] Dua kasir checkout bersamaan → tidak ada nomor kembar
-- [ ] Hapus nota lalu checkout lagi → nomor tidak kembar dan nomor nota lain tidak bergeser (nomor yang terhapus tidak dipakai ulang)
+- [ ] Hapus nota lalu checkout lagi → nomor tidak kembar dan nomor nota lain tidak bergeser (nomor yang terhapus tidak dipakai ulang) — (simulasi logika lulus; uji di aplikasi)
 - [ ] Re-print nota lama → nomor tidak berubah walau template outlet sudah diganti
 - [ ] Format tanggal print + offset di semua ukuran kertas
 - [ ] Template tidak valid (tanpa `{URUT}`, token salah) → ditolak dengan pesan jelas
@@ -176,3 +176,24 @@ Pengaturan per outlet:
 - "Mulai dari nomor" berlaku untuk periode pertama outlet saja (saat belum ada counter); periode berikutnya (bulan/tahun baru) mulai dari 1.
 - Tabel A4: margin atas/bawah dipindah ke `@page { margin: 10mm 0 }` supaya berlaku di tiap halaman; kalibrasi jarak atas/bawah ada di situ.
 - Struk 58/80: baris "Jam Cetak" dan "Tgl Cetak" ikut dihapus (jam tidak ditampilkan di print mana pun).
+
+---
+
+## 10. Revisi lanjutan
+
+### 10.1 Nomor struk tidak bisa dilanjutkan (reset per hari + "Mulai dari nomor" tidak berefek)
+Akar masalah: outlet disetel **Reset per hari** sehingga urutan kembali 001 tiap hari, dan "Mulai dari nomor" hanya dipakai untuk nota pertama outlet sehingga tidak bisa dipakai untuk melanjutkan.
+- [x] Ubah "Mulai dari nomor" di form outlet → langsung jadi nomor urut **berikutnya** di periode berjalan (`InvoiceNumber::setNextNumber()`, dipanggil dari `OutletController::update`)
+- [x] Counter periode baru dimulai dari jumlah nota outlet yang **sudah ada** di periode itu (bukan 0), supaya tidak kembali ke 001
+- [x] Nomor yang sudah dipakai outlet itu (termasuk nota terhapus) dilewati saat generate → tidak kembar, tidak error unik
+- [x] Teks form diperbarui (reset dan "Mulai dari nomor")
+- [ ] Di aplikasi nyata: setel Reset = **Tidak pernah**, Mulai dari nomor = nomor berikutnya (mis. 87), buat 1 nota percobaan per outlet, cek nomornya
+- Catatan: nota yang sudah tersimpan dengan nomor 001 **tidak berubah otomatis** (nomor sengaja tidak berubah saat cetak ulang). Koreksi lewat database bila perlu.
+
+### 10.2 Cetak A4: jarak antar baris item dirapatkan
+Akar masalah: tinggi baris item 7,7 mm (padding vertikal 1,6 mm per sisi) sehingga nota banyak item cepat jadi 2 lembar.
+- [x] `table.items tbody td`: padding vertikal memakai variabel `--row-pad-y` (default 0,6 mm) + `line-height: 1.15`; header tabel padding 2 mm → 1,5 mm
+- [x] Hasil render Chromium (nama item 1 baris): tinggi baris **7,70 → 5,72 mm**; nota muat **1 halaman sampai 19 item** (sebelumnya 14), **2 halaman sampai 66 item** (sebelumnya 49)
+- [x] Blok total + tanda tangan tetap satu blok; header tabel tetap berulang di halaman berikutnya
+- [ ] Uji cetak nyata di printer (nota 10, 19, 20, 40 barang). Bila masih kurang rapat / terlalu sesak, ubah `--row-pad-y` di bagian `:root` file `resources/views/penjualan/print-a4.blade.php` (mis. 0.3mm lebih rapat, 1mm lebih longgar)
+- Catatan: nama barang yang panjang tetap membungkus ke 2 baris dan membuat baris itu lebih tinggi.
