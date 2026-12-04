@@ -93,28 +93,28 @@
         .head-left { flex: 0 0 38%; }
         .head-right { flex: 1 1 auto; }
         .logo { max-height: 24mm; max-width: 45mm; display: block; }
-        .doc-title { text-align: right; font-size: 14pt; font-weight: bold; color: var(--navy); letter-spacing: .3px; }
-        .nomor { display: flex; margin-top: 3mm; }
-        .nomor .lbl { flex: 0 0 34mm; background: var(--gray-label); color: var(--navy); font-size: 15pt; font-weight: bold; padding: 2mm 3mm; }
-        .nomor .val { flex: 1 1 auto; background: var(--gray-dark); color: #fff; font-weight: bold; font-size: 11pt; display: flex; align-items: center; justify-content: center; padding: 2mm; }
+        .doc-title { text-align: right; font-size: 12pt; font-weight: bold; color: var(--navy); letter-spacing: .3px; }
+        .nomor { display: flex; margin-top: 1.5mm; }
+        .nomor .lbl { flex: 0 0 28mm; background: var(--gray-label); color: var(--navy); font-size: 11pt; font-weight: bold; padding: 1mm 3mm; }
+        .nomor .val { flex: 1 1 auto; background: var(--gray-dark); color: #fff; font-weight: bold; font-size: 10.5pt; display: flex; align-items: center; justify-content: center; padding: 1mm; }
 
-        .head-sub { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 3mm; }
-        .outlet-info { flex: 1 1 auto; font-weight: bold; font-size: 11pt; line-height: 1.45; padding-right: 6mm; }
-        .outlet-info .small { font-weight: normal; font-size: 9.5pt; }
+        .head-sub { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 2mm; }
+        .outlet-info { flex: 1 1 auto; font-weight: bold; font-size: 10pt; line-height: 1.25; padding-right: 6mm; }
+        .outlet-info .small { font-weight: normal; font-size: 9pt; }
         .dates { border-collapse: collapse; flex: 0 0 auto; }
-        .dates th { background: var(--navy); color: #fff; font-weight: normal; font-size: 9pt; padding: 1mm 3mm; text-align: center; border-left: 1px solid #fff; }
-        .dates td { text-align: center; padding: 2mm 3mm; font-size: 11pt; border-left: 1px solid #fff; background: #f2f2f2; }
+        .dates th { background: var(--navy); color: #fff; font-weight: normal; font-size: 8.5pt; padding: 0.5mm 3mm; text-align: center; border-left: 1px solid #fff; }
+        .dates td { text-align: center; padding: 1mm 3mm; font-size: 10pt; border-left: 1px solid #fff; background: #f2f2f2; }
         .dates td.dark { background: var(--gray-dark); color: #fff; }
 
         /* ===== Kepada Yth ===== */
-        .to-bar { margin-top: 4mm; background: var(--navy); color: var(--blue-soft); font-weight: bold; font-size: 11pt; padding: 2mm 3mm; }
+        .to-bar { margin-top: 2mm; background: var(--navy); color: var(--blue-soft); font-weight: bold; font-size: 10pt; padding: 1mm 3mm; }
         .to-body { background: var(--blue-soft); display: flex; justify-content: space-between; align-items: stretch; }
         .to-left { flex: 1 1 auto; }
-        .to-name { background: #f2f2f2; font-weight: bold; font-size: 11.5pt; padding: 2.5mm 3mm; width: 62%; }
-        .to-addr { padding: 2mm 3mm 3mm; font-size: 10pt; min-height: 9mm; }
+        .to-name { background: #f2f2f2; font-weight: bold; font-size: 10.5pt; padding: 1.2mm 3mm; width: 62%; }
+        .to-addr { padding: 1mm 3mm 1.5mm; font-size: 9.5pt; line-height: 1.2; min-height: 5mm; }
         .ship { flex: 0 0 38mm; align-self: flex-end; text-align: center; }
-        .ship .h { background: var(--navy); color: #fff; font-size: 9pt; padding: 1mm 2mm; }
-        .ship .v { background: var(--gray-dark); color: #fff; font-size: 11pt; padding: 1.5mm 2mm; }
+        .ship .h { background: var(--navy); color: #fff; font-size: 8.5pt; padding: 0.5mm 2mm; }
+        .ship .v { background: var(--gray-dark); color: #fff; font-size: 10pt; padding: 0.8mm 2mm; }
 
         /* ===== Tabel item ===== */
         table.items { width: 100%; border-collapse: collapse; }

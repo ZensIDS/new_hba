@@ -206,6 +206,15 @@ Keputusan: kop (logo, NOTA/INVOICE, nomor, tanggal, Kepada Yth, tanggal pengirim
 - [x] Pengaturan kerapatan baris (10.2) tidak berubah
 - [ ] Uji cetak nyata di printer (nota 25 dan 60 barang): cek kop hanya di lembar 1, lembar 2 dst. langsung tabel, tidak ada lembar kosong di akhir
 
+### 10.4 Cetak A4: area kop (nomor, tanggal, Kepada Yth) dipersempit
+Akar masalah: label "Nomor :" 15pt, kotak tanggal, bar "Kepada. Yth.", dan nama/alamat customer memakai padding dan ukuran huruf besar sehingga kop memakan ±60 mm dari lembar.
+- [x] Logo **tetap ukuran awal** (maks tinggi 24 mm, maks lebar 45 mm), tidak dikecilkan; judul NOTA/INVOICE 14 → 12 pt
+- [x] Kotak Nomor: label 15 → 11 pt, padding vertikal 2 → 1 mm, lebar label 34 → 28 mm
+- [x] Info outlet 11 → 10 pt dengan jarak baris 1,45 → 1,25; kotak Tanggal Invoice dan Tanggal Pengiriman padding dan huruf dikecilkan
+- [x] Bar "Kepada. Yth." dan baris nama/alamat customer dirapatkan (padding, ukuran huruf, tinggi minimum alamat 9 → 5 mm)
+- [x] Struktur dan isi kop tidak berubah, hanya ukuran; semua di bagian CSS `print-a4.blade.php`
+- [ ] Uji cetak nyata (nota 1 item, 20 item, 40 item). Bila masih kurang rapat atau terlalu sesak, ubah nilai di CSS `.nomor`, `.to-name`, `.to-addr`
+
 ---
 
 ## 11. Laporan HPP Batch & Margin (transparansi HPP lama vs HPP baru)
