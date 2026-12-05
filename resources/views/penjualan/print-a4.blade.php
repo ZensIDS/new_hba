@@ -152,20 +152,19 @@
         .total-col tr.grand td { font-weight: bold; font-size: 10.5pt; padding: 1.2mm 2.5mm; }
 
         /* ===== Pembayaran & tanda tangan ===== */
-        .foot { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 5mm; page-break-inside: avoid; }
-        .pay { flex: 1 1 auto; font-size: 9.5pt; line-height: 1.45; padding: 2mm 10mm 0 0; }
+                .pay { margin-top: 1.5mm; font-size: 9.5pt; line-height: 1.45; padding: 0 6mm 0 0; }
         .pay .t { font-weight: bold; }
         .pay table.bank { border-collapse: collapse; margin-top: 1mm; }
         .pay table.bank td { border: none; padding: 0; vertical-align: top; }
         .pay table.bank td.k { width: 14mm; }
         .pay table.bank td.s { width: 4mm; }
         .pay b { font-weight: bold; }
-        .sign { flex: 0 0 58mm; text-align: center; font-weight: bold; font-size: 9.5pt; }
+        .sign { width: 64mm; margin: 4mm 0 0 auto; text-align: center; font-weight: bold; font-size: 9.5pt; }
         .sign .place { text-align: left; margin-bottom: 1mm; }
-        .sign .box { position: relative; height: 24mm; }
+        .sign .box { position: relative; height: 32mm; }
         .sign .box img { position: absolute; }
         .sign .box .stamp { left: 2mm; top: 3mm; width: 30mm; opacity: .9; }
-        .sign .box .stempel-ttd { left: 50%; top: 0; transform: translateX(-50%); max-width: 100%; max-height: 24mm; mix-blend-mode: multiply; }
+        .sign .box .stempel-ttd { left: 50%; top: 0; transform: translateX(-50%); max-width: 100%; max-height: 32mm; mix-blend-mode: multiply; }
         .sign .box .ttd { left: 20mm; top: 2mm; width: 40mm; }
         .sign .name { border-top: 1px solid #000; padding-top: 0.5mm; margin: 0 6mm; font-weight: normal; font-size: 9.5pt; }
 
@@ -290,10 +289,20 @@
 
     {{-- Note + Total + tanda tangan: satu blok, tidak dipecah antar halaman --}}
     <div class="closing">
+    {{-- Kiri: Note + pembayaran. Kanan: Total + tanggal/tanda tangan tepat di bawah kotak Total,
+         berapa pun jumlah baris diskon/voucher. --}}
     <div class="summary">
         <div class="note-col">
             <div class="note-bar">Note:</div>
             <div class="note-box"></div>
+            <div class="pay">
+                <div class="t">Pembayaran Rekening hanya melalui Transfer ke:</div>
+                <table class="bank">
+                    <tr><td class="k">Nama</td><td class="s">:</td><td>Koperasi Konsumen Harapan Baru Abadi</td></tr>
+                    <tr><td class="k">Bank</td><td class="s">:</td><td>BNI</td></tr>
+                    <tr><td class="k">No</td><td class="s">:</td><td>2033502736</td></tr>
+                </table>
+            </div>
         </div>
         <div class="total-col">
             <table>
@@ -310,27 +319,15 @@
                 @endif
                 <tr class="grand {{ $firstRow ? 'first' : '' }}"><td>Total Invoice (Rp)</td><td class="v">@currency($grandTotal)</td></tr>
             </table>
-        </div>
-    </div>
-
-    {{-- Pembayaran & tanda tangan --}}
-    <div class="foot">
-        <div class="pay">
-            <div class="t">Pembayaran Rekening hanya melalui Transfer ke:</div>
-            <table class="bank">
-                <tr><td class="k">Nama</td><td class="s">:</td><td>Koperasi Konsumen Harapan Baru Abadi</td></tr>
-                <tr><td class="k">Bank</td><td class="s">:</td><td>BNI</td></tr>
-                <tr><td class="k">No</td><td class="s">:</td><td>2033502736</td></tr>
-            </table>
-        </div>
-        <div class="sign">
-            <div class="place">Pacitan, &nbsp;{{ $printDates['sign'] }}</div>
-            <div class="box">
-                @if ($penjualan->outlet?->stempel_ttd)
-                    <img class="stempel-ttd" src="{{ asset($penjualan->outlet->stempel_ttd) }}" alt="Stempel & TTD">
-                @endif
-            </div>{{-- stempel & TTD per outlet; kosong bila belum diupload (untuk stempel basah) --}}
-            <div class="name">Hormat Kami</div>
+            <div class="sign">
+                <div class="place">Pacitan, &nbsp;{{ $printDates['sign'] }}</div>
+                <div class="box">
+                    @if ($penjualan->outlet?->stempel_ttd)
+                        <img class="stempel-ttd" src="{{ asset($penjualan->outlet->stempel_ttd) }}" alt="Stempel & TTD">
+                    @endif
+                </div>{{-- stempel & TTD per outlet; kosong bila belum diupload (untuk stempel basah) --}}
+                <div class="name">Hormat Kami</div>
+            </div>
         </div>
     </div>
 

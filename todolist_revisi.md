@@ -364,3 +364,22 @@ Hasil ukur (render Chromium, blok footer saja): **81,5 mm -> 51 mm** (sekitar 37
 - [x] Blok pembayaran diberi ruang: jarak dari total 2,5 -> 5 mm, jarak baris 1,3 -> 1,45, sisi kanan 10 mm dari area tanda tangan, tinggi area stempel 22 -> 24 mm, jarak tanggal ke stempel +1 mm.
 - Catatan: bila lebar `.c-sat`, `.c-price`, atau `.c-total` diubah, ubah juga `.total-col` (jumlah ketiganya) dan `.total-col td:first-child` (Satuan + Harga) / `td.v` (Jumlah).
 - [ ] Cetak nyata: cek garis sejajar pada nota dengan diskon/voucher (baris Subtotal, Diskon Rafaksi, Voucher ikut kolom yang sama)
+
+### 14c. Footer A4: stempel dibesarkan, jarak tabel ke pembayaran/tanggal dirapatkan
+
+- [x] Area stempel & TTD: tinggi 24 -> **32 mm** (`.sign .box` dan `max-height` `.stempel-ttd`), kolom tanda tangan 58 -> 64 mm agar stempel lebih lebar.
+- [x] Jarak dari kotak Note/Total ke baris "Pembayaran Rekening" dan "Pacitan, tanggal": 5 -> **1,5 mm** (`.foot margin-top`), padding atas blok pembayaran 2 -> 0,5 mm.
+- Kalibrasi: ukuran stempel di `.sign .box { height }` + `.stempel-ttd { max-height }` (samakan); jarak di `.foot { margin-top }`.
+- [ ] Cetak nyata: cek stempel/TTD outlet tidak menimpa tanggal di atasnya dan garis "Hormat Kami" tidak tertutup.
+
+### 14d. Footer A4: tanggal & stempel naik tepat di bawah kotak Total
+
+- [x] Susunan footer diubah menjadi dua kolom: **kiri** = Note + blok pembayaran rekening; **kanan** = kotak Total + "Pacitan, tanggal" + stempel/TTD tepat di bawahnya (jarak 1,5 mm). Sebelumnya tanggal/stempel berada di baris sendiri di bawah kotak Note yang lebih tinggi, sehingga ada celah kosong.
+- [x] Posisi tanggal/stempel kini mengikuti kotak Total, jadi tetap menempel walau ada baris Subtotal / Diskon Rafaksi / Voucher.
+- [x] Garis sejajar tabel (14b) tidak berubah (terukur selisih <= 1px).
+- [ ] Cetak nyata: nota dengan diskon/voucher (kotak Total lebih tinggi) dan nota panjang lintas halaman.
+
+### 14e. Footer A4: jarak tanggal/stempel ke kotak Total dilonggarkan
+
+- [x] Jarak kotak Total -> "Pacitan, tanggal" 1,5 -> **4 mm** (`.sign { margin: 4mm 0 0 auto }`). Blok pembayaran di kiri tidak berubah.
+- Kalibrasi: ubah angka pertama pada `margin` di `.sign` (naik = lebih jauh dari tabel).
