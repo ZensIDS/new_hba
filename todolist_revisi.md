@@ -332,3 +332,35 @@ Kebutuhan: setelah klik proses, invoice langsung jadi dan stok langsung berkuran
   - [ ] Pelanggan non-Umum + pelanggan Umum: nama di pratinjau benar, nomor invoice memakai kode pelanggan saat diproses
   - [ ] Nota yang sudah diproses: tombol cetak 58/80/faktur/A4 tetap normal (tidak ada tanda air DRAFT)
 - Catatan: draft yang sudah diproses tetap tersimpan di `penjualan_drafts` (status `processed`, terhubung ke `penjualan_id`) sebagai jejak; tidak tampil di daftar draft.
+
+---
+
+## 14. Nota A4 (/penjualan/{id}/print?paper=a4): footer dirapatkan
+
+Footer (Note, Total, pembayaran, tanda tangan) terlalu tinggi dibanding header yang sudah dipersempit. Hanya CSS di `resources/views/penjualan/print-a4.blade.php` yang diubah; isi dan data tidak berubah.
+
+Hasil ukur (render Chromium, blok footer saja): **81,5 mm -> 51 mm** (sekitar 37% lebih ringkas).
+
+| Bagian | Sebelum | Sesudah |
+|---|---|---|
+| Bar "Note:" | padding 2mm, 11pt | 0.8mm, 10pt |
+| Kotak Note | tinggi min 22mm | 12mm |
+| Kolom Total | lebar 75mm, padding 1.6mm, 10.5pt | 68mm, 0.7mm, 10pt |
+| Baris Total Invoice | 11.5pt, padding 2.4mm | 10.5pt, 1.2mm |
+| Jarak ke pembayaran | 7mm | 2.5mm |
+| Teks rekening | 11pt, line-height 1.75 | 9.5pt, 1.3 |
+| Area stempel & TTD | tinggi 34mm | 22mm |
+| Teks tanda tangan | 11pt, kolom 68mm | 9.5pt, kolom 58mm |
+
+- [x] Rapatkan footer (nilai di atas)
+- [ ] Cetak nyata: cek stempel/TTD outlet masih terbaca dengan tinggi 22mm (bila terlalu kecil, naikkan `.sign .box { height }` dan `max-height` di `.stempel-ttd`)
+- [ ] Cetak nota 1, 2, 15, 40 barang: total + tanda tangan tetap satu blok dan tidak terpotong antar halaman
+
+### 14b. Footer A4: garis disejajarkan dengan tabel + ruang bagian pembayaran
+
+- [x] Kolom Total kini selebar Satuan + Harga + Jumlah (18 + 28 + 32 = **78 mm**): tepi kiri kotak Total = tepi kiri kolom Satuan, **garis tengah "Total Invoice | nominal" = garis Harga | Jumlah**, tepi kanan = tepi kanan tabel.
+- [x] Kotak **Note** berakhir tepat di tepi kiri kolom Satuan (sisa lebar), sehingga garis kanannya lurus dengan garis kolom tabel.
+- [x] `table.items` memakai `table-layout: fixed` supaya lebar kolom pasti dan keselarasan terjaga di semua nota. Terukur: selisih garis <= 1px (0,3 mm) di render Chromium.
+- [x] Blok pembayaran diberi ruang: jarak dari total 2,5 -> 5 mm, jarak baris 1,3 -> 1,45, sisi kanan 10 mm dari area tanda tangan, tinggi area stempel 22 -> 24 mm, jarak tanggal ke stempel +1 mm.
+- Catatan: bila lebar `.c-sat`, `.c-price`, atau `.c-total` diubah, ubah juga `.total-col` (jumlah ketiganya) dan `.total-col td:first-child` (Satuan + Harga) / `td.v` (Jumlah).
+- [ ] Cetak nyata: cek garis sejajar pada nota dengan diskon/voucher (baris Subtotal, Diskon Rafaksi, Voucher ikut kolom yang sama)

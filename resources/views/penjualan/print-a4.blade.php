@@ -118,7 +118,7 @@
         .ship .v { background: var(--gray-dark); color: #fff; font-size: 10pt; padding: 0.8mm 2mm; }
 
         /* ===== Tabel item ===== */
-        table.items { width: 100%; border-collapse: collapse; }
+        table.items { width: 100%; border-collapse: collapse; table-layout: fixed; } /* fixed: lebar kolom pasti, agar garis footer bisa sejajar */
         table.items thead { display: table-header-group; } /* header diulang di halaman berikutnya */
         table.items thead th { background: var(--navy); color: #fff; font-size: 9.5pt; padding: 1.5mm 2mm; text-align: left; border-left: 1px solid #fff; }
         table.items thead th:first-child { border-left: none; }
@@ -138,32 +138,36 @@
         .closing { break-inside: avoid; page-break-inside: avoid; }
         .summary { display: flex; margin-top: 0; page-break-inside: avoid; }
         .note-col { flex: 1 1 auto; }
-        .note-bar { background: var(--navy); color: #fff; font-weight: bold; padding: 2mm 3mm; font-size: 11pt; }
-        .note-box { border: 1px solid #000; border-top: none; min-height: 22mm; padding: 2mm 3mm; font-size: 10pt; }
-        .total-col { flex: 0 0 75mm; }
-        .total-col table { width: 100%; border-collapse: collapse; }
-        .total-col td { border: 1px solid #000; border-top: none; padding: 1.6mm 2.5mm; font-size: 10.5pt; }
+        .note-bar { background: var(--navy); color: #fff; font-weight: bold; padding: 0.8mm 3mm; font-size: 10pt; }
+        .note-box { border: 1px solid #000; border-top: none; min-height: 12mm; padding: 1mm 3mm; font-size: 9.5pt; line-height: 1.2; }
+        /* Lebar kolom total = Satuan(18) + Harga(28) + Jumlah(32) mm, sama dengan kolom tabel di atasnya,
+           sehingga tepi kiri Total = tepi kiri kolom Satuan (juga tepi kanan kotak Note) dan
+           garis tengah Total | nominal = garis Harga | Jumlah. Ubah bersama .c-sat/.c-price/.c-total. */
+        .total-col { flex: 0 0 78mm; }
+        .total-col table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .total-col td:first-child { width: 46mm; } /* = Satuan 18 + Harga 28 */
+        .total-col td { border: 1px solid #000; border-top: none; padding: 0.7mm 2.5mm; font-size: 10pt; }
         .total-col tr.first td { border-top: 1px solid #000; }
-        .total-col td.v { text-align: right; white-space: nowrap; width: 32mm; }
-        .total-col tr.grand td { font-weight: bold; font-size: 11.5pt; padding: 2.4mm 2.5mm; }
+        .total-col td.v { text-align: right; white-space: nowrap; width: 32mm; } /* = kolom Jumlah */
+        .total-col tr.grand td { font-weight: bold; font-size: 10.5pt; padding: 1.2mm 2.5mm; }
 
         /* ===== Pembayaran & tanda tangan ===== */
-        .foot { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 7mm; page-break-inside: avoid; }
-        .pay { flex: 1 1 auto; font-size: 11pt; line-height: 1.75; }
+        .foot { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 5mm; page-break-inside: avoid; }
+        .pay { flex: 1 1 auto; font-size: 9.5pt; line-height: 1.45; padding: 2mm 10mm 0 0; }
         .pay .t { font-weight: bold; }
         .pay table.bank { border-collapse: collapse; margin-top: 1mm; }
         .pay table.bank td { border: none; padding: 0; vertical-align: top; }
         .pay table.bank td.k { width: 14mm; }
         .pay table.bank td.s { width: 4mm; }
         .pay b { font-weight: bold; }
-        .sign { flex: 0 0 68mm; text-align: center; font-weight: bold; font-size: 11pt; }
-        .sign .place { text-align: left; }
-        .sign .box { position: relative; height: 34mm; }
+        .sign { flex: 0 0 58mm; text-align: center; font-weight: bold; font-size: 9.5pt; }
+        .sign .place { text-align: left; margin-bottom: 1mm; }
+        .sign .box { position: relative; height: 24mm; }
         .sign .box img { position: absolute; }
         .sign .box .stamp { left: 2mm; top: 3mm; width: 30mm; opacity: .9; }
-        .sign .box .stempel-ttd { left: 50%; top: 0; transform: translateX(-50%); max-width: 100%; max-height: 34mm; mix-blend-mode: multiply; }
+        .sign .box .stempel-ttd { left: 50%; top: 0; transform: translateX(-50%); max-width: 100%; max-height: 24mm; mix-blend-mode: multiply; }
         .sign .box .ttd { left: 20mm; top: 2mm; width: 40mm; }
-        .sign .name { border-top: 1px solid #000; padding-top: 1mm; margin: 0 6mm; font-weight: normal; font-size: 10pt; }
+        .sign .name { border-top: 1px solid #000; padding-top: 0.5mm; margin: 0 6mm; font-weight: normal; font-size: 9.5pt; }
 
         /* Tanda air pratinjau: ikut tercetak bila draft di-print, supaya tidak tertukar dengan invoice asli. */
         .draft-mark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; transform: rotate(-24deg); font-size: 64pt; font-weight: bold; color: rgba(200, 30, 30, .16); letter-spacing: 4px; pointer-events: none; z-index: 5; }
